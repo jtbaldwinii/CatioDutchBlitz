@@ -1,6 +1,6 @@
 'use strict';
 
-const endpoint = 'https://jemiaglhjwyagfzmirdb.supabase.co/rest/v1/rpc/catio_v2';
+const rpcBase = 'https://jemiaglhjwyagfzmirdb.supabase.co/rest/v1/rpc/';
 const key = 'sb_publishable_xFvS0OaLqhfnal1-IEa6lw_vLkzdxaJ';
 const storageKey = 'catio-blitz-v2-session';
 const byId = id => document.getElementById(id);
@@ -19,7 +19,8 @@ let displayed;
 const drafts = new Map();
 
 async function rpc(action, data = {}) {
-  const response = await fetch(endpoint, {
+  const endpoint = action === 'finish' || action === 'cancel' ? 'catio_end_game' : 'catio_v2';
+  const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, data, session_token: token }),
@@ -126,7 +127,7 @@ function standings(game, last) {
       ? `${leaderNames(last.leaders)} tied for the lead`
       : `${escape(lead.display_name)} leads by ${margin} ${margin === 1 ? 'point' : 'points'}`;
   }
-  return `<div class="standings"><h3>Current standings</h3><p>${summary}${last ? ` · After round ${last.number}` : ''}</p>
+  return `<div class="standings"><div class="standings-heading"><h3>Current standings</h3><span class="target-score">Target score <strong>${game.target}</strong></span></div><p>${summary}${last ? ` · After round ${last.number}` : ''}</p>
     <ul class="standings-grid">${ranked.map(player => {
       const leading = last?.leaders.includes(player);
       const label = last?.leaders.length > 1 ? 'Tied lead' : 'Leader';
@@ -174,11 +175,23 @@ function play() {
         <button class="primary">${score ? 'Update score' : 'Submit score'}</button></form>` : ''}</article>`;
   }).join('');
   const ready = round.scores.length === game.participants.length;
-  return `<section><h2>Round ${round.number}</h2><p>First to ${game.target} · ${round.scores.length} of ${game.participants.length} scores submitted</p>
+  return `<section><h2>Round ${round.number}</h2><p>${round.scores.length} of ${game.participants.length} scores submitted</p>
     ${standings(game, results.at(-1))}
     ${ready ? '<p>At least one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
     <div class="grid">${cards}</div>${rounds(game, results)}
-    ${host && round.number > 1 && !round.scores.length ? actionButton('Reopen previous round','reopen',`data-id="${game.id}"`) : ''}</section>`;
+    ${host && round.number > 1 && !round.scores.length ? actionButton('Reopen previous round','reopen',`data-id="${game.id}"`) : ''}
+    ${game.host_id === state.me.id ? `<details class="game-controls"><summary>End game</summary>
+      <div class="game-end-options"><div>
+        <h3>Finish early</h3><p>${results.length ? 'Record the standings from completed rounds as the final result.' : 'Complete at least one round to record a final result.'}</p>
+        ${actionButton('Finish game early','finish',`data-id="${game.id}" ${results.length ? '' : 'disabled'}`)}
+      </div><div>
+        <h3>Cancel game</h3><p>Remove this game from play and exclude it from the leaderboard and game history.</p>
+        <form data-action="cancel" data-game="${game.id}">
+          ${password('Host passphrase','current-password')}
+          <button class="primary">Cancel game</button><span role="alert"></span>
+        </form>
+      </div></div>
+    </details>` : ''}</section>`;
 }
 
 function history(leaderboard) {
@@ -252,6 +265,8 @@ async function mutate(action, data, form) {
   const button = form?.querySelector('button');
   if (button) button.disabled = true;
   notice('');
+  const cancelError = action === 'cancel' ? form.querySelector('[role=alert]') : null;
+  if (cancelError) cancelError.textContent = '';
   try {
     if (pendingRead) await pendingRead.catch(() => {});
     const result = await rpc(action,data);
@@ -273,11 +288,18 @@ async function mutate(action, data, form) {
       if (form?.dataset.draft) drafts.delete(form.dataset.draft);
       if (action === 'reopen') page = 'Play';
       await sync(true);
-      if (byId('sync').textContent === 'Synced') notice(result.round_finalized ? 'Score saved. Round complete.' : 'Saved.');
+      if (byId('sync').textContent === 'Synced') {
+        const message = {finish:'Game finished. Final results are in History.',cancel:'Game cancelled.'}[action];
+        notice(message ?? (result.round_finalized ? 'Score saved. Round complete.' : 'Saved.'));
+      }
     }
   } catch (error) {
     if (error.message === 'Sign in required') clearSession();
-    notice(error.message);
+    if (cancelError?.isConnected) {
+      cancelError.textContent = error.message;
+      form.elements.password.value = '';
+      form.elements.password.focus();
+    } else notice(error.message);
   } finally {
     if (button) button.disabled = false;
     busy = false;
@@ -296,6 +318,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (action === 'reopen' && !confirm('Reopen this round for score corrections?')) return;
+  if (action === 'finish' && !confirm('Finish now using completed rounds? Any scores in the current round will be discarded.')) return;
   mutate(action,{id,status,game:id});
 });
 content.addEventListener('input', event => {
@@ -319,6 +342,7 @@ content.addEventListener('submit', event => {
     const {game,round,player} = form.dataset;
     Object.assign(data,{game,round,player});
   }
+  if (action === 'cancel') data.game = form.dataset.game;
   mutate(action,data,form);
 });
 render();

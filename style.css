@@ -27,3 +27,11 @@ label{display:grid;gap:4px;font-weight:650}form{display:grid;gap:12px}form>butto
 .round-result h4,.round-result p{margin:0 0 4px}
 .round-result ul{margin:0;padding-left:20px}
 @media(max-width:420px){.standings{padding:12px}.standings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.standings-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.target-score{display:inline-flex;align-items:baseline;gap:8px;background:var(--cream);color:var(--teal);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:14px;font-weight:650}
+.target-score strong{font-size:22px;font-variant-numeric:tabular-nums}
+.game-controls{border-top:1px solid var(--line);padding-top:6px}
+.game-end-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.game-end-options>div{border:1px solid var(--line);border-radius:12px;padding:14px}
+.game-end-options h3{margin:0}
+.game-end-options input{width:100%}
