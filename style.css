@@ -77,3 +77,9 @@ button[data-action=delete_game]{color:#9d3e27;border-color:#9d3e27}
   .round-header .mobile-round-summary{grid-column:1/-1}
   .round-header p{margin:0 0 4px}
 }
+.score-error{color:#9d3e27;font-weight:650}
+.score-error:empty{display:none}
+@media(max-width:600px){
+  .score-card form{display:grid;grid-template-columns:auto auto}
+  .score-card .score-error{grid-column:1/-1;max-width:180px}
+}

@@ -178,13 +178,13 @@ function play() {
       ${host || player.player_id === state.me.id ? `<form data-action="score" data-draft="${id}" data-game="${game.id}" data-round="${round.number}" data-player="${player.id}">
         <div class="cards">${field('Played','played','number',`required min="0" max="40" inputmode="numeric" value="${escape(draft?.played ?? score?.played)}"`)}
         ${field('Blitz left','remaining','number',`required min="0" max="10" inputmode="numeric" value="${escape(draft?.remaining ?? score?.remaining)}"`)}</div>
-        <button class="primary" aria-label="${score ? 'Update score' : 'Submit score'} for ${escape(player.display_name)}"><span class="score-full-label">${score ? 'Update score' : 'Submit score'}</span><span class="score-short-label">${score ? 'Update' : 'Submit'}</span></button></form>` : ''}</article>`;
+        <button class="primary" aria-label="${score ? 'Update score' : 'Submit score'} for ${escape(player.display_name)}"><span class="score-full-label">${score ? 'Update score' : 'Submit score'}</span><span class="score-short-label">${score ? 'Update' : 'Submit'}</span></button><p class="score-error" role="alert"></p></form>` : ''}</article>`;
   }).join('');
   const ready = round.scores.length === game.participants.length;
   return `<section class="active-game"><div class="round-header"><h2>Round ${round.number}</h2><p>${round.scores.length} of ${game.participants.length} scores submitted</p>
     <p class="mobile-round-summary">Target ${game.target}${last ? ` · ${leaderNames(last.leaders)} ${last.leaders.length > 1 ? 'tied' : 'leads'} at ${last.totals.get(last.leaders[0].id)}` : ''}</p></div>
     ${standings(game, last)}
-    ${ready ? '<p>At least one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
+    ${ready ? '<p>Exactly one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
     <div class="grid score-grid">${cards}</div>${rounds(game, results)}
     ${host && round.number > 1 && !round.scores.length ? actionButton('Reopen previous round','reopen',`data-id="${game.id}"`) : ''}
     ${game.host_id === state.me.id ? `<details class="game-controls"><summary>End game</summary>
@@ -278,8 +278,8 @@ async function mutate(action, data, form) {
   const button = form?.querySelector('button');
   if (button) button.disabled = true;
   notice('');
-  const cancelError = action === 'cancel' ? form.querySelector('[role=alert]') : null;
-  if (cancelError) cancelError.textContent = '';
+  const formError = form?.querySelector('[role=alert]');
+  if (formError) formError.textContent = '';
   try {
     if (pendingRead) await pendingRead.catch(() => {});
     const result = await rpc(action,data);
@@ -308,10 +308,12 @@ async function mutate(action, data, form) {
     }
   } catch (error) {
     if (error.message === 'Sign in required') clearSession();
-    if (cancelError?.isConnected) {
-      cancelError.textContent = error.message;
-      form.elements.password.value = '';
-      form.elements.password.focus();
+    if (formError?.isConnected) {
+      formError.textContent = error.message;
+      if (action === 'cancel') {
+        form.elements.password.value = '';
+        form.elements.password.focus();
+      }
     } else notice(error.message);
   } finally {
     if (button) button.disabled = false;
