@@ -43,3 +43,37 @@ label{display:grid;gap:4px;font-weight:650}form{display:grid;gap:12px}form>butto
 .standing .blitz-count{display:block;margin:4px 0 2px}
 button[data-action=delete_game]{color:#9d3e27;border-color:#9d3e27}
 @media(max-width:420px){.history-game{padding:10px}th{font-size:11px;letter-spacing:0}td{overflow-wrap:anywhere}}
+.score-short-label,.mobile-round-summary,.mobile-player-total{display:none}
+@media(max-width:600px){
+  main:has(.active-game){padding:10px 8px 30px}
+  main:has(.active-game)::before{height:5px;margin-bottom:8px}
+  main:has(.active-game) header{align-items:center;margin-bottom:5px;gap:4px}
+  main:has(.active-game) h1{font-size:clamp(25px,7vw,34px);margin:2px 0;letter-spacing:-.75px}
+  main:has(.active-game) header small{font-size:9px}
+  main:has(.active-game) .toolbar{gap:3px;flex-wrap:nowrap;overflow-x:auto;width:100%}
+  main:has(.active-game) .toolbar button{flex:1 0 auto;padding:4px 5px;font-size:12px;min-height:44px;margin:0}
+  main:has(.active-game) #notice{margin:4px 0;min-height:0;font-size:13px}
+  main:has(.active-game) #notice:empty{display:none}
+  .active-game{display:flex;flex-direction:column;padding:8px;margin:7px 0}
+  .active-game .standings{order:1;margin:10px 0 0}
+  .active-game>details,.active-game>button{order:2}
+  .round-header h2{margin:0 0 3px;font-size:22px}
+  .round-header p{margin:2px 0 6px;font-size:13px}
+  .mobile-round-summary,.mobile-player-total,.score-short-label{display:block}
+  .score-full-label{display:none}
+  .score-grid{grid-template-columns:minmax(0,1fr);gap:4px}
+  .score-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;padding:4px 5px;border-radius:10px}
+  .score-card h3{font-size:14px;line-height:1.15;margin:0;overflow-wrap:anywhere}
+  .score-card .pill{padding:1px 4px;font-size:10px;white-space:nowrap}
+  .score-card p{font-size:11px;line-height:1.2;margin:2px 0;overflow-wrap:anywhere}
+  .score-card form{display:flex;gap:4px;align-items:flex-end}
+  .score-card .cards{gap:4px;flex-wrap:nowrap}
+  .score-card label{gap:2px;font-size:11px;white-space:nowrap}
+  .score-card input[type=number]{width:clamp(46px,13vw,60px);min-height:44px;padding:4px;text-align:center}
+  .score-card button{min-width:44px;min-height:44px;margin:0;padding:4px 6px;font-size:13px}
+}
+@media(max-width:600px){
+  .round-header{display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:8px}
+  .round-header .mobile-round-summary{grid-column:1/-1}
+  .round-header p{margin:0 0 4px}
+}
