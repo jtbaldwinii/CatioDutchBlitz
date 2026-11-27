@@ -19,11 +19,11 @@ let displayed;
 const drafts = new Map();
 
 async function rpc(action, data = {}) {
-  const endpoint = action === 'finish' || action === 'cancel' ? 'catio_end_game' : 'catio_v2';
+  const endpoint = {finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, data, session_token: token }),
+    body: JSON.stringify({ action:action === 'delete_game' ? undefined : action, data, session_token:token }),
     signal: AbortSignal.timeout(12000),
     cache: 'no-store',
   });
@@ -100,40 +100,44 @@ function auth() {
 
 function roundStandings(game) {
   const running = new Map(game.participants.map(player => [player.id, 0]));
+  const blitzes = new Map(running);
   return game.rounds.filter(round => round.finalized_at).map(round => {
     const points = new Map(round.scores.map(score => [score.participant_id, score.points]));
     for (const [id, value] of points) running.set(id, running.get(id) + value);
+    const roundBlitzes = new Set(round.scores.filter(score => score.remaining === 0).map(score => score.participant_id));
+    for (const id of roundBlitzes) blitzes.set(id, blitzes.get(id) + 1);
     const ranked = [...game.participants].sort((a,b) => running.get(b.id) - running.get(a.id));
     const totals = new Map(running);
     const leaders = ranked.filter(player => totals.get(player.id) === totals.get(ranked[0].id));
-    return { number:round.number, points, totals, ranked, leaders };
+    return { number:round.number, points, totals, ranked, leaders, roundBlitzes, blitzes:new Map(blitzes) };
   });
 }
 
-function totals(game) {
-  return roundStandings(game).at(-1)?.totals ?? new Map(game.participants.map(player => [player.id, 0]));
-}
-
+const blitzCount = count => `${count} ${count === 1 ? 'Blitz' : 'Blitzes'}`;
 const signed = value => value > 0 ? `+${value}` : String(value);
 const leaderNames = leaders => escape(leaders.map(player => player.display_name).join(' & '));
 
-function standings(game, last) {
+function standings(game, last, final = false) {
   const ranked = last?.ranked ?? game.participants;
   const lead = last?.leaders[0];
   let summary = 'Standings start after the first completed round.';
-  if (lead) {
+  if (final && lead) {
+    summary = `${leaderNames(last.leaders)} ${last.leaders.length > 1 ? 'tied for the win' : 'won'}`;
+  } else if (lead) {
     const margin = last.totals.get(lead.id) - last.totals.get(ranked[1].id);
     summary = last.leaders.length > 1
       ? `${leaderNames(last.leaders)} tied for the lead`
       : `${escape(lead.display_name)} leads by ${margin} ${margin === 1 ? 'point' : 'points'}`;
   }
-  return `<div class="standings"><div class="standings-heading"><h3>Current standings</h3><span class="target-score">Target score <strong>${game.target}</strong></span></div><p>${summary}${last ? ` · After round ${last.number}` : ''}</p>
+  return `<div class="standings"><div class="standings-heading"><h3>${final ? 'Final standings' : 'Current standings'}</h3><span class="target-score">Target score <strong>${game.target}</strong></span></div><p>${summary}${last ? ` · After round ${last.number}` : ''}</p>
     <ul class="standings-grid">${ranked.map(player => {
       const leading = last?.leaders.includes(player);
-      const label = last?.leaders.length > 1 ? 'Tied lead' : 'Leader';
+      const tied = last?.leaders.length > 1;
+      const label = final ? (tied ? 'Co-winner' : 'Winner') : (tied ? 'Tied lead' : 'Leader');
       return `<li class="${leading ? 'standing leading' : 'standing'}">
         <div class="standing-name">${escape(player.display_name)}${leading ? ` <span class="lead-label">${label}</span>` : ''}</div>
         <strong class="standing-total">${last?.totals.get(player.id) ?? 0}</strong>
+        <span class="blitz-count">${blitzCount(last?.blitzes.get(player.id) ?? 0)}</span>
         ${last ? `<span class="round-delta">${signed(last.points.get(player.id) ?? 0)} last round</span>` : ''}
       </li>`;
     }).join('')}</ul></div>`;
@@ -145,7 +149,7 @@ function rounds(game, results = roundStandings(game)) {
     <h4>After round ${round.number}</h4>
     <p>${leaderNames(round.leaders)} ${round.leaders.length === 1 ? 'leading' : 'tied for the lead'}</p>
     <ul>${round.ranked.map(player => `<li>${escape(player.display_name)} <strong>${round.totals.get(player.id)}</strong>
-      <span class="muted">(${signed(round.points.get(player.id) ?? 0)} this round)</span></li>`).join('')}</ul>
+      <span class="muted">(${signed(round.points.get(player.id) ?? 0)} this round)</span>${round.roundBlitzes.has(player.id) ? ' <span class="blitz-count">Blitz</span>' : ''}</li>`).join('')}</ul>
     </div>`).join('')}</details>`;
 }
 
@@ -168,7 +172,7 @@ function play() {
     const id = `${game.id}/${round.number}/${player.id}`;
     const draft = drafts.get(id);
     return `<article class="card"><h3>${escape(player.display_name)}${player.player_id ? '' : ' <span class="pill">Guest</span>'}</h3>
-      <p class="muted">${score ? `Round score submitted · ${signed(score.points)} points` : 'Waiting for score'}</p>
+      <p class="muted">${score ? `Round score submitted · ${signed(score.points)} points${score.remaining === 0 ? ' · Blitz' : ''}` : 'Waiting for score'}</p>
       ${host || player.player_id === state.me.id ? `<form data-action="score" data-draft="${id}" data-game="${game.id}" data-round="${round.number}" data-player="${player.id}">
         <div class="cards">${field('Played','played','number',`required min="0" max="40" inputmode="numeric" value="${escape(draft?.played ?? score?.played)}"`)}
         ${field('Blitz left','remaining','number',`required min="0" max="10" inputmode="numeric" value="${escape(draft?.remaining ?? score?.remaining)}"`)}</div>
@@ -196,33 +200,39 @@ function play() {
 
 function history(leaderboard) {
   const games = state.games.filter(game => game.status === 'completed');
+  if (!games.length) return `<section><h2>${leaderboard ? 'Leaderboard' : 'Game history'}</h2><p>No completed games yet.</p></section>`;
+  const active = state.games.some(game => game.status === 'active');
   const stats = new Map();
-  const entries = games.map(game => {
-    const scores = totals(game);
-    const top = Math.max(...scores.values());
-    const winners = [];
+  const entries = [];
+  for (const game of games) {
+    const results = roundStandings(game);
+    const last = results.at(-1);
+    if (!leaderboard) {
+      const date = new Date(game.ended_at).toLocaleDateString(undefined,{dateStyle:'medium'});
+      const admin = state.me.admin || game.host_id === state.me.id;
+      entries.push(`<article class="card history-game"><p class="muted">${date}</p>
+        ${standings(game,last,true)}${rounds(game,results)}
+        ${admin ? `<div class="actions">
+          ${!active && last ? actionButton('Reopen final round','reopen',`data-id="${game.id}"`) : ''}
+          ${actionButton('Delete game','delete_game',`data-id="${game.id}"`)}
+        </div>` : ''}</article>`);
+      continue;
+    }
     for (const player of game.participants) {
-      const points = scores.get(player.id);
-      if (points === top) winners.push(player.display_name);
       if (!player.player_id) continue;
-      const row = stats.get(player.player_id) || { name:player.display_name, games:0,wins:0,points:0 };
+      const row = stats.get(player.player_id) || { name:player.display_name, games:0,wins:0,points:0,blitzes:0 };
       row.games++;
-      row.wins += Number(points === top);
-      row.points += points;
+      row.wins += Number(last?.leaders.includes(player) ?? false);
+      row.points += last?.totals.get(player.id) ?? 0;
+      row.blitzes += last?.blitzes.get(player.id) ?? 0;
       stats.set(player.player_id,row);
     }
-    const date = new Date(game.ended_at).toLocaleDateString(undefined,{dateStyle:'medium'});
-    const admin = state.me.admin || game.host_id === state.me.id;
-    return `<article class="card"><h3>${escape(winners.join(' & '))} won</h3><p>${date} · Target ${game.target}</p>
-      <p>${game.participants.map(p => `${escape(p.display_name)} ${scores.get(p.id)}`).join(' · ')}</p>${rounds(game)}
-      ${admin && !state.games.some(g => g.status === 'active') ? actionButton('Reopen final round','reopen',`data-id="${game.id}"`) : ''}</article>`;
-  });
-  if (!games.length) return `<section><h2>${leaderboard ? 'Leaderboard' : 'Game history'}</h2><p>No completed games yet.</p></section>`;
-  if (!leaderboard) return `<section><h2>Game history</h2><div class="grid">${entries.join('')}</div></section>`;
+  }
+  if (!leaderboard) return `<section><h2>Game history</h2><div class="history-list">${entries.join('')}</div></section>`;
   const rows = [...stats.values()].sort((a,b) => b.wins-a.wins || b.points-a.points || a.name.localeCompare(b.name));
   return `<section><h2>Leaderboard</h2><p>Registered players in completed games</p>
-    ${rows.length ? `<table><thead><tr><th>Player</th><th>Games</th><th>Wins</th><th>Win %</th><th>Points</th></tr></thead>
-    <tbody>${rows.map(r => `<tr><td>${escape(r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${Math.round(100*r.wins/r.games)}%</td><td>${r.points}</td></tr>`).join('')}</tbody></table>`
+    ${rows.length ? `<table><thead><tr><th>Player</th><th>Games</th><th>Wins</th><th>Win %</th><th>Points</th><th>Blitzes</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${escape(r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${Math.round(100*r.wins/r.games)}%</td><td>${r.points}</td><td>${r.blitzes}</td></tr>`).join('')}</tbody></table>`
     : '<p>No registered players have completed a game.</p>'}</section>`;
 }
 
@@ -289,7 +299,7 @@ async function mutate(action, data, form) {
       if (action === 'reopen') page = 'Play';
       await sync(true);
       if (byId('sync').textContent === 'Synced') {
-        const message = {finish:'Game finished. Final results are in History.',cancel:'Game cancelled.'}[action];
+        const message = {finish:'Game finished. Final results are in History.',cancel:'Game cancelled.',delete_game:'Game deleted from History and the leaderboard.'}[action];
         notice(message ?? (result.round_finalized ? 'Score saved. Round complete.' : 'Saved.'));
       }
     }
@@ -319,6 +329,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'reopen' && !confirm('Reopen this round for score corrections?')) return;
   if (action === 'finish' && !confirm('Finish now using completed rounds? Any scores in the current round will be discarded.')) return;
+  if (action === 'delete_game' && !confirm('Permanently delete this game and remove its results from the leaderboard?')) return;
   mutate(action,{id,status,game:id});
 });
 content.addEventListener('input', event => {

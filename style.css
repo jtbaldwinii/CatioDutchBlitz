@@ -35,3 +35,11 @@ label{display:grid;gap:4px;font-weight:650}form{display:grid;gap:12px}form>butto
 .game-end-options>div{border:1px solid var(--line);border-radius:12px;padding:14px}
 .game-end-options h3{margin:0}
 .game-end-options input{width:100%}
+.history-list{display:grid;gap:14px}
+.history-game>p{margin:0}
+.history-game .standings{margin:8px 0 12px}
+.history-game .actions{margin-top:10px}
+.blitz-count{display:inline-block;font-size:13px;font-weight:750}
+.standing .blitz-count{display:block;margin:4px 0 2px}
+button[data-action=delete_game]{color:#9d3e27;border-color:#9d3e27}
+@media(max-width:420px){.history-game{padding:10px}th{font-size:11px;letter-spacing:0}td{overflow-wrap:anywhere}}
