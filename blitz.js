@@ -1,0 +1,291 @@
+'use strict';
+
+const endpoint = 'https://jemiaglhjwyagfzmirdb.supabase.co/rest/v1/rpc/catio_v2';
+const key = 'sb_publishable_xFvS0OaLqhfnal1-IEa6lw_vLkzdxaJ';
+const storageKey = 'catio-blitz-v2-session';
+const byId = id => document.getElementById(id);
+const content = byId('content');
+const nav = byId('nav');
+const notice = message => { byId('notice').textContent = message; };
+const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+let token = sessionStorage.getItem(storageKey);
+let state;
+let page = 'Play';
+let authPage = 'login';
+let busy = false;
+let pendingRead;
+let displayed;
+const drafts = new Map();
+
+async function rpc(action, data = {}) {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { apikey: key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, data, session_token: token }),
+    signal: AbortSignal.timeout(12000),
+    cache: 'no-store',
+  });
+  const result = await response.json();
+  if (!response.ok || result.error) {
+    throw Error(result.error || (result.code === 'P0001' ? result.message : 'The server could not save or load this request.'));
+  }
+  return result;
+}
+
+function clearSession() {
+  token = null;
+  state = undefined;
+  displayed = undefined;
+  sessionStorage.removeItem(storageKey);
+  drafts.clear();
+  byId('sync').textContent = '';
+  authPage = 'login';
+  render();
+}
+
+async function sync(force = false) {
+  if (!token || (!force && (busy || document.hidden)) || pendingRead) return;
+  const session = token;
+  pendingRead = rpc('state');
+  try {
+    const next = await pendingRead;
+    if (session !== token) return;
+    state = next;
+    byId('sync').textContent = 'Synced';
+    if (force || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus'))) {
+      if (force || JSON.stringify(next) !== displayed) render();
+    }
+  } catch (error) {
+    if (session !== token) return;
+    if (error.message === 'Sign in required') {
+      clearSession();
+      notice('Your session ended. Please sign in again.');
+    } else {
+      byId('sync').textContent = 'Sync paused';
+      if (force) notice(error.message);
+    }
+  } finally {
+    pendingRead = undefined;
+  }
+}
+
+function field(label, name, type = 'text', attributes = '') {
+  return `<label>${label}<input name="${name}" type="${type}" ${attributes}></label>`;
+}
+const username = () => field('Username','username','text','required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none"');
+const password = (label, mode, name = 'password') =>
+  field(label,name,'password',`required autocomplete="${mode}" ${mode === 'new-password' ? 'minlength="12" maxlength="72"' : ''}`);
+const contact = (me = {}) =>
+  field('Display name','name','text',`required maxlength="40" value="${escape(me.name)}"`) +
+  field('Email (optional)','email','email',`maxlength="254" value="${escape(me.email)}"`) +
+  field('Phone (optional)','phone','tel',`maxlength="40" value="${escape(me.phone)}"`);
+const actionButton = (label, action, more = '') =>
+  `<button type="button" class="secondary" data-action="${action}" ${more}>${label}</button>`;
+
+function auth() {
+  nav.innerHTML = [
+    ['login','Sign in'],['register','Register'],['recover','Recover passphrase'],
+  ].map(([id,label]) => actionButton(label,'auth',`data-page="${id}" aria-current="${authPage === id}"`)).join('');
+  const label = { login:'Sign in',register:'Request an account',recover:'Recover passphrase' }[authPage];
+  const inputs = authPage === 'login' ? password('Passphrase','current-password')
+    : authPage === 'register' ? contact() + password('Passphrase (12 characters minimum)','new-password')
+    : '<p>Ask a site administrator for a one-time recovery code.</p>' +
+      field('Recovery code','code','text','required minlength="32" maxlength="32" autocapitalize="none" autocomplete="off"') +
+      password('New passphrase','new-password');
+  content.innerHTML = `<section class="panel"><h2>${label}</h2><form data-action="${authPage}">
+    ${username()}${inputs}<button class="primary">${label}</button></form></section>`;
+}
+
+function totals(game) {
+  const sums = new Map(game.participants.map(player => [player.id, 0]));
+  for (const round of game.rounds.filter(round => round.finalized_at)) {
+    for (const score of round.scores) sums.set(score.participant_id, sums.get(score.participant_id) + score.points);
+  }
+  return sums;
+}
+
+function rounds(game) {
+  const finished = game.rounds.filter(round => round.finalized_at);
+  if (!finished.length) return '';
+  return `<details><summary>Round scores</summary>${finished.map(round => `<p><strong>Round ${round.number}</strong><br>
+    ${game.participants.map(player => `${escape(player.display_name)} ${round.scores.find(score => score.participant_id === player.id)?.points ?? '—'}`).join(' · ')}</p>`).join('')}</details>`;
+}
+
+function play() {
+  const game = state.games.find(game => game.status === 'active');
+  if (!game) {
+    const choices = state.players.filter(p => p.status === 'approved').map(p =>
+      `<label class="check"><input type="checkbox" name="players" value="${p.id}" ${p.id === state.me.id ? 'checked' : ''}>
+      ${escape(p.name)} <span class="muted">@${escape(p.username)}</span></label>`).join('');
+    return `<section><h2>New game</h2><form data-action="start"><fieldset><legend>Players</legend>${choices}</fieldset>
+      ${field('Guest names (comma separated)','guests','text','maxlength="326"')}
+      ${field('Winning score','target','number','required min="1" max="999" value="75"')}
+      <button class="primary">Start game</button></form></section>`;
+  }
+  const round = game.rounds.find(round => round.number === game.current_round);
+  const scores = totals(game);
+  const host = game.host_id === state.me.id || state.me.admin;
+  const cards = game.participants.map(player => {
+    const score = round.scores.find(score => score.participant_id === player.id);
+    const id = `${game.id}/${round.number}/${player.id}`;
+    const draft = drafts.get(id);
+    return `<article class="card"><h3>${escape(player.display_name)}${player.player_id ? '' : ' <span class="pill">Guest</span>'}</h3>
+      <p><strong>${scores.get(player.id)}</strong> total · ${score ? 'Score submitted' : 'Waiting for score'}</p>
+      ${host || player.player_id === state.me.id ? `<form data-action="score" data-draft="${id}" data-game="${game.id}" data-round="${round.number}" data-player="${player.id}">
+        <div class="cards">${field('Played','played','number',`required min="0" max="40" inputmode="numeric" value="${escape(draft?.played ?? score?.played)}"`)}
+        ${field('Blitz left','remaining','number',`required min="0" max="10" inputmode="numeric" value="${escape(draft?.remaining ?? score?.remaining)}"`)}</div>
+        <button class="primary">${score ? 'Update score' : 'Submit score'}</button></form>` : ''}</article>`;
+  }).join('');
+  const ready = round.scores.length === game.participants.length;
+  return `<section><h2>Round ${round.number}</h2><p>First to ${game.target} · ${round.scores.length} of ${game.participants.length} scores submitted</p>
+    ${ready ? '<p>At least one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
+    <div class="grid">${cards}</div>${rounds(game)}
+    ${host && round.number > 1 && !round.scores.length ? actionButton('Reopen previous round','reopen',`data-id="${game.id}"`) : ''}</section>`;
+}
+
+function history(leaderboard) {
+  const games = state.games.filter(game => game.status === 'completed');
+  const stats = new Map();
+  const entries = games.map(game => {
+    const scores = totals(game);
+    const top = Math.max(...scores.values());
+    const winners = [];
+    for (const player of game.participants) {
+      const points = scores.get(player.id);
+      if (points === top) winners.push(player.display_name);
+      if (!player.player_id) continue;
+      const row = stats.get(player.player_id) || { name:player.display_name, games:0,wins:0,points:0 };
+      row.games++;
+      row.wins += Number(points === top);
+      row.points += points;
+      stats.set(player.player_id,row);
+    }
+    const date = new Date(game.ended_at).toLocaleDateString(undefined,{dateStyle:'medium'});
+    const admin = state.me.admin || game.host_id === state.me.id;
+    return `<article class="card"><h3>${escape(winners.join(' & '))} won</h3><p>${date} · Target ${game.target}</p>
+      <p>${game.participants.map(p => `${escape(p.display_name)} ${scores.get(p.id)}`).join(' · ')}</p>${rounds(game)}
+      ${admin && !state.games.some(g => g.status === 'active') ? actionButton('Reopen final round','reopen',`data-id="${game.id}"`) : ''}</article>`;
+  });
+  if (!games.length) return `<section><h2>${leaderboard ? 'Leaderboard' : 'Game history'}</h2><p>No completed games yet.</p></section>`;
+  if (!leaderboard) return `<section><h2>Game history</h2><div class="grid">${entries.join('')}</div></section>`;
+  const rows = [...stats.values()].sort((a,b) => b.wins-a.wins || b.points-a.points || a.name.localeCompare(b.name));
+  return `<section><h2>Leaderboard</h2><p>Registered players in completed games</p>
+    ${rows.length ? `<table><thead><tr><th>Player</th><th>Games</th><th>Wins</th><th>Win %</th><th>Points</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${escape(r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${Math.round(100*r.wins/r.games)}%</td><td>${r.points}</td></tr>`).join('')}</tbody></table>`
+    : '<p>No registered players have completed a game.</p>'}</section>`;
+}
+
+function profile() {
+  return `<section class="panel"><h2>Profile</h2><p>@${escape(state.me.username)}</p><form data-action="profile">
+    ${contact(state.me)}<button>Save profile</button></form></section>
+    <section class="panel"><h2>Change passphrase</h2><form data-action="password">
+    ${password('Current passphrase','current-password','old')}${password('New passphrase','new-password')}<button>Change passphrase</button></form></section>`;
+}
+
+function accounts() {
+  const users = state.players.filter(p => !p.admin);
+  return `<section><h2>Player accounts</h2>${users.length ? '' : '<p>No player accounts to manage.</p>'}
+    <div class="grid">${users.map(p => `<article class="card"><h3>${escape(p.name)}</h3><p>@${escape(p.username)} · ${escape(p.status)}</p>
+    <div class="actions">${p.status !== 'approved' ? actionButton('Approve','approve',`data-id="${p.id}" data-status="approved"`) : ''}
+    ${p.status !== 'disabled' ? actionButton('Disable','approve',`data-id="${p.id}" data-status="disabled"`) : ''}
+    ${p.status === 'approved' ? actionButton('Create recovery code','issue_code',`data-id="${p.id}"`) : ''}</div></article>`).join('')}</div></section>`;
+}
+
+function render() {
+  content.dataset.editing = 'false';
+  if (!state) {
+    if (!token) auth();
+    else {
+      nav.innerHTML = actionButton('Sign out','logout');
+      content.innerHTML = '<section><p>Connecting to the game room…</p></section>';
+    }
+    return;
+  }
+  displayed = JSON.stringify(state);
+  const pages = ['Play','Leaderboard','History','Profile'];
+  if (state.me.admin) pages.push('Accounts');
+  nav.innerHTML = pages.map(label => actionButton(label,'page',`data-page="${label}" aria-current="${page === label}"`)).join('') + actionButton('Sign out','logout');
+  content.innerHTML = ({Play:play,Leaderboard:() => history(true),History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+}
+
+async function mutate(action, data, form) {
+  if (busy) return;
+  busy = true;
+  const button = form?.querySelector('button');
+  if (button) button.disabled = true;
+  notice('');
+  try {
+    if (pendingRead) await pendingRead.catch(() => {});
+    const result = await rpc(action,data);
+    if (action === 'login') {
+      token = result.token;
+      sessionStorage.setItem(storageKey,token);
+      page = 'Play';
+      await sync(true);
+    } else if (action === 'password' || action === 'logout') {
+      clearSession();
+      if (action === 'password') notice('Passphrase changed. Sign in again.');
+    } else if (action === 'register' || action === 'recover') {
+      authPage = 'login';
+      render();
+      notice(action === 'register' ? 'Account requested. An administrator must approve it before you can sign in.' : 'Passphrase reset. You can now sign in.');
+    } else if (action === 'issue_code') {
+      notice(`Share this one-time code privately with the player. It expires in 24 hours. ${result.code}`);
+    } else {
+      if (form?.dataset.draft) drafts.delete(form.dataset.draft);
+      if (action === 'reopen') page = 'Play';
+      await sync(true);
+      if (byId('sync').textContent === 'Synced') notice(result.round_finalized ? 'Score saved. Round complete.' : 'Saved.');
+    }
+  } catch (error) {
+    if (error.message === 'Sign in required') clearSession();
+    notice(error.message);
+  } finally {
+    if (button) button.disabled = false;
+    busy = false;
+  }
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button[type=button][data-action]');
+  if (!button || busy) return;
+  const { action,id,status } = button.dataset;
+  if (action === 'auth' || action === 'page') {
+    if (action === 'auth') authPage = button.dataset.page;
+    else page = button.dataset.page;
+    notice('');
+    render();
+    return;
+  }
+  if (action === 'reopen' && !confirm('Reopen this round for score corrections?')) return;
+  mutate(action,{id,status,game:id});
+});
+content.addEventListener('input', event => {
+  const form = event.target.closest('form');
+  if (!form) return;
+  if (!form.dataset.draft) content.dataset.editing = 'true';
+  if (form.dataset.draft) drafts.set(form.dataset.draft,Object.fromEntries(new FormData(form)));
+});
+content.addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.target;
+  const action = form.dataset.action;
+  const values = new FormData(form);
+  const data = Object.fromEntries(values);
+  if (action === 'start') {
+    data.players = values.getAll('players').map(id => ({id}));
+    data.players.push(...data.guests.split(',').map(name => name.trim()).filter(Boolean).map(name => ({name})));
+    delete data.guests;
+  }
+  if (action === 'score') {
+    const {game,round,player} = form.dataset;
+    Object.assign(data,{game,round,player});
+  }
+  mutate(action,data,form);
+});
+render();
+sync(true);
+setInterval(() => sync(),3000);
+document.addEventListener('visibilitychange',() => sync());
+window.addEventListener('online',() => sync());
