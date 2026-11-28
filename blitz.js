@@ -519,7 +519,7 @@ async function mutate(action, data, form) {
       render();
       notice(action === 'register' ? 'Account created. You can sign in now.' : 'Passphrase reset. You can now sign in.');
     } else if (action === 'issue_invite') {
-      notice(`Share this single-use invitation code privately. It expires in 24 hours. ${result.code}`);
+      notice(`Share this invitation code privately. Multiple players can use it for 4 hours. ${result.code}`);
     } else if (action === 'issue_code') {
       notice(`Share this one-time code privately with the player. It expires in 24 hours. ${result.code}`);
     } else {
