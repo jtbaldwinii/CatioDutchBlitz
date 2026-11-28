@@ -83,3 +83,7 @@ button[data-action=delete_game]{color:#9d3e27;border-color:#9d3e27}
   .score-card form{display:grid;grid-template-columns:auto auto}
   .score-card .score-error{grid-column:1/-1;max-width:180px}
 }
+select{min-height:44px;max-width:100%;padding:8px;border:1px solid #b9af9d;border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.scoring-note{margin:0;color:#66563c;font-size:14px}
+@media(max-width:600px){.desktop-scoring-note{display:none}}

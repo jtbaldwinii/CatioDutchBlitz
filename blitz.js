@@ -162,6 +162,10 @@ function play() {
     return `<section><h2>New game</h2><form data-action="start"><fieldset><legend>Players</legend>${choices}</fieldset>
       ${field('Guest names (comma separated)','guests','text','maxlength="326"')}
       ${field('Winning score','target','number','required min="1" max="999" value="75"')}
+      <label>Points deducted per card left in the Blitz pile
+        <select name="blitz_penalty"><option value="2">2 points (standard deduction)</option><option value="1">1 point (house rule)</option></select>
+      </label>
+      <p class="scoring-note">Round scores have a minimum of 0 points.</p>
       <button class="primary">Start game</button></form></section>`;
   }
   const round = game.rounds.find(round => round.number === game.current_round);
@@ -182,7 +186,8 @@ function play() {
   }).join('');
   const ready = round.scores.length === game.participants.length;
   return `<section class="active-game"><div class="round-header"><h2>Round ${round.number}</h2><p>${round.scores.length} of ${game.participants.length} scores submitted</p>
-    <p class="mobile-round-summary">Target ${game.target}${last ? ` · ${leaderNames(last.leaders)} ${last.leaders.length > 1 ? 'tied' : 'leads'} at ${last.totals.get(last.leaders[0].id)}` : ''}</p></div>
+    <p class="mobile-round-summary">Target ${game.target}${game.blitz_penalty === 1 ? ' · −1 per card left' : ''}${last ? ` · ${leaderNames(last.leaders)} ${last.leaders.length > 1 ? 'tied' : 'leads'} at ${last.totals.get(last.leaders[0].id)}` : ''}</p>
+    ${game.blitz_penalty ? `<p class="scoring-note desktop-scoring-note">−${game.blitz_penalty} per card left in the Blitz pile · 0-point minimum</p>` : ''}</div>
     ${standings(game, last)}
     ${ready ? '<p>Exactly one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
     <div class="grid score-grid">${cards}</div>${rounds(game, results)}
