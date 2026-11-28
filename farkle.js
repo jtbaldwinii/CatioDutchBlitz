@@ -122,6 +122,11 @@ function heldVirtualDice(rolls) {
   return held;
 }
 
+function virtualSelectionSummary(points, subtotal, selectedCount, diceCount) {
+  if (!points) return selectedCount ? 'Every selected die must score' : 'Select scoring dice';
+  return `${points.toLocaleString()} Selected, ${(subtotal+points).toLocaleString()} Total${selectedCount===diceCount ? ' · Hot dice' : ''}`;
+}
+
 function virtualDiceEntry(game, canScore, subtotal) {
   const {dice,players,current,rolls} = game.board;
   const held = heldVirtualDice(rolls);
@@ -142,7 +147,7 @@ function virtualDiceEntry(game, canScore, subtotal) {
   return `${heldView}<form class="farkle-entry virtual-entry" data-action="farkle_virtual_turn"
     data-game="${escape(game.id)}" data-version="${game.version}" data-draft="${escape(draft)}" data-subtotal="${subtotal}" data-min-bank="${needed}">
     ${dice ? `<fieldset><legend>Choose scoring dice to keep</legend><div class="virtual-dice">${diceView}</div></fieldset>
-      <p class="virtual-points" role="status">${points ? `${points.toLocaleString()} selected` : 'Select scoring dice'}${points && selected.length===dice.length ? ' · Hot dice' : ''}</p>
+      <p class="virtual-points" role="status">${virtualSelectionSummary(points,subtotal,selected.length,dice.length)}</p>
       <div class="actions"><button class="primary" name="choice" value="farkle_virtual_continue" ${points ? '' : 'disabled'}>Roll again</button>
         <button name="choice" value="farkle_virtual_bank" ${points && subtotal+points>=needed ? '' : 'disabled'}>Bank</button><button class="secondary" name="choice" value="farkle_virtual_bust">Farkle</button></div>`
       : '<button class="primary" name="choice" value="farkle_virtual_roll">Roll six dice</button>'}
@@ -155,12 +160,11 @@ function updateVirtualSelection(form) {
   drafts.set(form.dataset.draft,selection.map(input => input.value));
   const points = virtualDicePoints(selection.map(input => Number(input.dataset.face)));
   const count = form.querySelectorAll('input[name=kept]').length;
-  form.querySelector('.virtual-points').textContent = points
-    ? `${points.toLocaleString()} selected${selection.length===count ? ' · Hot dice' : ''}`
-    : selection.length ? 'Every selected die must score' : 'Select scoring dice';
+  const subtotal = Number(form.dataset.subtotal);
+  form.querySelector('.virtual-points').textContent = virtualSelectionSummary(points,subtotal,selection.length,count);
   form.querySelector('[value=farkle_virtual_continue]').disabled = !points;
   form.querySelector('[value=farkle_virtual_bank]').disabled = !points ||
-    Number(form.dataset.subtotal)+points < Number(form.dataset.minBank);
+    subtotal+points < Number(form.dataset.minBank);
 }
 
 function farklePlay() {
