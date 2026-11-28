@@ -115,11 +115,13 @@ const actionButton = (label, action, more = '') =>
 
 function auth() {
   nav.innerHTML = [
-    ['login','Sign in'],['register','Register'],['recover','Recover passphrase'],
+    ['login','Sign in'],['register','Join with invite'],['recover','Recover passphrase'],
   ].map(([id,label]) => actionButton(label,'auth',`data-page="${id}" aria-current="${authPage === id}"`)).join('');
-  const label = { login:'Sign in',register:'Request an account',recover:'Recover passphrase' }[authPage];
+  const label = { login:'Sign in',register:'Join with an invitation',recover:'Recover passphrase' }[authPage];
   const inputs = authPage === 'login' ? password('Passphrase','current-password')
-    : authPage === 'register' ? contact() + password('Passphrase (12 characters minimum)','new-password')
+    : authPage === 'register' ? '<p>Ask a site administrator for an invitation code.</p>' +
+      field('Invitation code','invite','text','required minlength="32" maxlength="32" autocapitalize="none" autocomplete="off" spellcheck="false"') +
+      contact() + password('Passphrase (12 characters minimum)','new-password')
     : '<p>Ask a site administrator for a one-time recovery code.</p>' +
       field('Recovery code','code','text','required minlength="32" maxlength="32" autocapitalize="none" autocomplete="off"') +
       password('New passphrase','new-password');
@@ -468,7 +470,7 @@ function editProfile() {
 
 function accounts() {
   const users = state.players;
-  return `<section><h2>Player accounts</h2>${users.length ? '' : '<p>No player accounts to manage.</p>'}
+  return `<section><h2>Player accounts</h2><div class="actions">${actionButton('Create invitation code','issue_invite')}</div>${users.length ? '' : '<p>No player accounts to manage.</p>'}
     <div class="grid">${users.map(p => `<article class="card"><h3>${playerProfileLink(p.id,p.name,true)}</h3><p>@${escape(p.username)} · ${p.admin ? 'Site administrator' : escape(p.status)}</p>
     ${p.admin ? '' : `<div class="actions">${p.status !== 'approved' ? actionButton('Approve','approve',`data-id="${p.id}" data-status="approved"`) : ''}
     ${p.status !== 'disabled' ? actionButton('Disable','approve',`data-id="${p.id}" data-status="disabled"`) : ''}
@@ -516,6 +518,8 @@ async function mutate(action, data, form) {
       authPage = 'login';
       render();
       notice(action === 'register' ? 'Account requested. An administrator must approve it before you can sign in.' : 'Passphrase reset. You can now sign in.');
+    } else if (action === 'issue_invite') {
+      notice(`Share this single-use invitation code privately. It expires in 24 hours. ${result.code}`);
     } else if (action === 'issue_code') {
       notice(`Share this one-time code privately with the player. It expires in 24 hours. ${result.code}`);
     } else {

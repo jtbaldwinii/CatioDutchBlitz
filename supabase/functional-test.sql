@@ -10,6 +10,7 @@ declare
   player_token text;
   recovered_token text;
   code text;
+  invite text;
   state jsonb;
   sample_user text := 'test_' || left(replace(gen_random_uuid()::text,'-',''),16);
 begin
@@ -28,7 +29,8 @@ begin
     returning id into admin_id;
   admin_token := public.catio_v2('login',jsonb_build_object('username',sample_user||'a','password','fixture-admin-phrase'))->>'token';
   assert admin_token is not null;
-  assert public.catio_v2('register',jsonb_build_object('username',sample_user,'name','Fixture Player','password','fixture-player-phrase'))->>'status'='pending';
+  invite := public.catio_v2('issue_invite','{}',admin_token)->>'code';
+  assert public.catio_v2('register',jsonb_build_object('invite',invite,'username',sample_user,'name','Fixture Player','password','fixture-player-phrase'))->>'status'='pending';
   assert public.catio_v2('login',jsonb_build_object('username',sample_user,'password','fixture-player-phrase'))->>'error'='Account not approved';
   select id into player_id from blitz_v2.players where username=sample_user;
   perform public.catio_v2('approve',jsonb_build_object('id',player_id,'status','approved'),admin_token);
