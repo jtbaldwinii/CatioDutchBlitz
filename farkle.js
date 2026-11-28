@@ -222,6 +222,27 @@ function farkleHistory() {
   return games.length ? games.map(game => farkleResult(game)).join('') : '<section><h2>Farkle history</h2><p>No completed games yet.</p></section>';
 }
 
+function farkleLeaderboard() {
+  const players = new Map();
+  for (const game of state.farkle_games.filter(game => game.status === 'completed')) {
+    for (const player of game.board.players) {
+      if (!player.account_id) continue;
+      const stats = players.get(player.account_id) ?? {id:player.account_id,name:player.name,games:0,wins:0,best:0,hot:0};
+      stats.games++;
+      stats.wins += Number(game.board.winner === player.pos);
+      stats.best = Math.max(stats.best,player.score);
+      stats.hot += farkleCounts(game,player.pos).hot;
+      players.set(player.account_id,stats);
+    }
+  }
+  const rows = [...players.values()].sort((a,b) => b.wins-a.wins || b.best-a.best || a.name.localeCompare(b.name));
+  return `<section><h2>Farkle leaderboard</h2>
+    ${rows.length ? `<table><thead><tr><th>Player</th><th>Games</th><th>Wins</th><th>Win %</th><th>Best score</th><th>Hot dice</th></tr></thead>
+    <tbody>${rows.map(row => `<tr><td>${playerProfileLink(row.id,row.name)}</td><td>${row.games}</td><td>${row.wins}</td>
+      <td>${Math.round(100*row.wins/row.games)}%</td><td>${row.best.toLocaleString()}</td><td>${row.hot}</td></tr>`).join('')}</tbody></table>`
+      : '<p>No registered players have completed a Farkle game yet.</p>'}</section>`;
+}
+
 function farkleProfileStats(id, blitzStats) {
   const matches = state.farkle_games.filter(game => game.status === 'completed')
     .map(game => [game,game.board.players.find(player => player.account_id === id)])

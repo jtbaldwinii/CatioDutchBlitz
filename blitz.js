@@ -22,6 +22,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
 let token = sessionStorage.getItem(storageKey);
 let state;
 let page = 'Play';
+let leaderboardType = 'blitz';
 let selectedProfile;
 let profileFrom;
 let authPage = 'login';
@@ -355,7 +356,7 @@ function completedPlayerStats(games) {
 
 function history(leaderboard) {
   const games = state.games.filter(game => game.status === 'completed');
-  if (!games.length) return `<section><h2>${leaderboard ? 'Leaderboard' : 'Game history'}</h2><p>No completed games yet.</p></section>`;
+  if (!games.length) return `<section><h2>${leaderboard ? 'Blitz leaderboard' : 'Game history'}</h2><p>No completed games yet.</p></section>`;
   if (!leaderboard) {
     const active = state.games.some(game => game.status === 'active');
     const entries = games.map(game => {
@@ -374,7 +375,7 @@ function history(leaderboard) {
   }
   const stats = completedPlayerStats(games);
   const rows = [...stats.values()].sort((a,b) => b.wins-a.wins || b.points-a.points || a.name.localeCompare(b.name));
-  return `<section><h2>Leaderboard</h2><p>Registered players in completed games</p>
+  return `<section><h2>Blitz leaderboard</h2><p>Registered players in completed games</p>
     ${rows.length ? `<table><thead><tr><th>Player</th><th>Games</th><th>Wins</th><th>Win %</th><th>Points</th><th>Blitzes</th></tr></thead>
     <tbody>${rows.map(r => `<tr><td>${playerProfileLink(r.id,r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${Math.round(100*r.wins/r.games)}%</td><td>${r.points}</td><td>${r.blitzes}</td></tr>`).join('')}</tbody></table>`
     : '<p>No registered players have completed a game.</p>'}</section>`;
@@ -493,6 +494,13 @@ function accounts() {
     ${p.status === 'approved' ? actionButton('Create recovery code','issue_code',`data-id="${p.id}"`) : ''}</div>`}</article>`).join('')}</div></section>`;
 }
 
+function leaderboard() {
+  const controls = `<nav class="actions" aria-label="Leaderboard game">
+    ${[['blitz','Blitz'],['farkle','Farkle']].map(([id,label]) => actionButton(label,'leaderboard_type',
+      `data-id="${id}" aria-pressed="${id === leaderboardType}" aria-current="${id === leaderboardType}"`)).join('')}</nav>`;
+  return controls + (leaderboardType === 'farkle' ? farkleLeaderboard() : history(true));
+}
+
 function render() {
   content.dataset.editing = 'false';
   if (!state) {
@@ -509,7 +517,7 @@ function render() {
   nav.innerHTML = pages.map(label => actionButton(label === 'Play' ? 'Blitz' : label,'page',`data-page="${label}" aria-current="${page === label}"`)).join('') + actionButton('Sign out','logout');
   const farkleNav = page === 'Farkle' || page === 'FarkleHistory'
     ? `<div class="actions farkle-nav">${actionButton('Farkle play','page','data-page="Farkle"')}${actionButton('Farkle history','page','data-page="FarkleHistory"')}</div>` : '';
-  content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,Leaderboard:() => history(true),History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
 }
 
 async function mutate(action, data, form) {
@@ -569,6 +577,14 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button[type=button][data-action]');
   if (!button || busy) return;
   const { action,id,status,version } = button.dataset;
+  if (action === 'leaderboard_type') {
+    if (id === 'blitz' || id === 'farkle') {
+      leaderboardType = id;
+      render();
+      content.querySelector('[data-action=leaderboard_type][aria-pressed=true]')?.focus();
+    }
+    return;
+  }
   if (action === 'share_results') {
     openShareResults(button.dataset.gameType,id);
     return;
