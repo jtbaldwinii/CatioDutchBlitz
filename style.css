@@ -130,3 +130,18 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 #confirm-passphrase h2,#confirm-passphrase p{margin:0}
 #confirm-passphrase [role=alert]{color:#9d3e27}
 #confirm-passphrase [role=alert]:empty{display:none}
+.farkle-roster{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.farkle-seat .farkle-guest{display:none}
+.farkle-seat:has(option[value=guest]:checked) .farkle-guest{display:grid}
+.farkle-turn{padding:14px;background:var(--teal);color:var(--cream);border-radius:12px}
+.farkle-turn h2{color:inherit;margin:0}
+.farkle-turn p{margin:4px 0}
+.farkle-turn strong{font-size:24px}
+.farkle-nav{margin:6px 0}
+.farkle-entry{gap:6px}
+.farkle-entry>label:first-child{max-width:300px}
+.farkle-entry [role=alert]:empty,.farkle-roster~[role=alert]:empty,#share-result-status:empty{display:none}
+.special-rolls{margin-top:0}
+#share-results-dialog{width:min(500px,calc(100% - 24px));padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--cream);color:var(--ink)}
+#share-results-dialog::backdrop{background:#302c2577}
+#result-card-canvas{display:block;max-width:100%;max-height:60vh;width:auto;height:auto;margin:auto;border-radius:8px}

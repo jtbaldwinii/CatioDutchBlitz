@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src data:; script-src 'self'; connect-src https://jemiaglhjwyagfzmirdb.supabase.co; base-uri 'none'; form-action 'none'">
-<title>Dutch Blitz · Catio Resort</title>
-<link rel="stylesheet" href="style.css?v=20">
-<script src="blitz.js?v=20" defer></script>
+<title>Game Room · Catio Resort</title>
+<link rel="stylesheet" href="style.css?v=21">
+<script src="farkle.js?v=21" defer></script>
+<script src="blitz.js?v=21" defer></script>
+<script src="results-share.js?v=21" defer></script>
 </head>
 <body>
 <main>
 <header>
-<div><small>CATIO RESORT / GAME ROOM</small><h1>Dutch Blitz</h1></div>
+<div><small>CATIO RESORT / GAME ROOM</small><h1>Game Room</h1></div>
 <p id="sync" aria-live="polite"></p>
 </header>
 <nav id="nav" class="toolbar" aria-label="App"></nav>
@@ -26,6 +28,17 @@
     <p role="alert"></p>
     <div class="actions"><button class="primary" type="submit">Confirm</button><button class="secondary" type="button" id="cancel-passphrase">Cancel</button></div>
   </form>
+</dialog>
+<dialog id="share-results-dialog" aria-labelledby="share-results-title">
+  <h2 id="share-results-title">Share results</h2>
+  <canvas id="result-card-canvas" role="img" aria-label="Game result card preview"></canvas>
+  <label class="check"><input id="include-result-photos" type="checkbox"> Include profile photos</label>
+  <p id="share-result-status" role="status"></p>
+  <div class="actions">
+    <button type="button" id="send-result-image" disabled>Share image</button>
+    <button type="button" id="download-result-image" class="secondary" disabled>Download image</button>
+    <button type="button" id="close-share-results" class="secondary">Close</button>
+  </div>
 </dialog>
 </main>
 </body>

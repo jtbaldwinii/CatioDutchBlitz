@@ -9,6 +9,7 @@ const nav = byId('nav');
 const passphraseDialog = byId('confirm-passphrase');
 const passphraseForm = byId('confirm-passphrase-form');
 const protectedActions = {
+  farkle_cancel:'Cancel this Farkle game',
   approve:'Change this player’s account status',
   issue_invite:'Create a registration invitation',
   issue_code:'Create a passphrase recovery code',
@@ -48,7 +49,7 @@ const deckSymbols = {
 };
 
 async function rpc(action, data = {}) {
-  const endpoint = {state:'catio_state_with_profile',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
+  const endpoint = action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
@@ -72,6 +73,8 @@ function clearSession() {
   profileFrom = undefined;
   sessionStorage.removeItem(storageKey);
   sessionStorage.removeItem(viewedGameKey);
+  sessionStorage.removeItem(farkleViewedKey);
+  if (shareDialog.open) shareDialog.close();
   drafts.clear();
   byId('sync').textContent = '';
   authPage = 'login';
@@ -91,6 +94,7 @@ async function sync(force = false) {
       if (active) sessionStorage.setItem(viewedGameKey,active.id);
       else sessionStorage.removeItem(viewedGameKey);
     }
+    trackFarkle(next.farkle_games);
     state = next;
     byId('sync').textContent = 'Synced';
     if (force || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus, select:focus'))) {
@@ -264,7 +268,7 @@ function play() {
   if (finished) {
     const results = roundStandings(finished);
     return `<section><h2>Game complete</h2>${gameTiming(finished)}${standings(finished,results.at(-1),true)}${rounds(finished,results)}
-      ${actionButton('Done','dismiss_result')}</section>`;
+      ${resultShareButton('blitz',finished.id)} ${actionButton('Done','dismiss_result')}</section>`;
   }
   const game = state.games.find(game => game.status === 'active');
   if (!game) {
@@ -360,6 +364,7 @@ function history(leaderboard) {
       const admin = state.me.admin || game.host_id === state.me.id;
       return `<article class="card history-game">${gameTiming(game)}
         ${standings(game,last,true)}${rounds(game,results)}
+        ${last ? resultShareButton('blitz',game.id) : ''}
         ${admin ? `<div class="actions">
           ${!active && last ? actionButton('Reopen final round','reopen',`data-id="${game.id}"`) : ''}
           ${actionButton('Delete game','delete_game',`data-id="${game.id}"`)}
@@ -427,14 +432,14 @@ function profileStats(account) {
   const games = state.games.filter(game => game.status === 'completed')
     .sort((a,b) => new Date(b.ended_at) - new Date(a.ended_at));
   const stats = completedPlayerStats(games).get(account.id);
-  if (!stats) return '<section class="panel"><h2>Player stats</h2><p>No completed games yet.</p></section>';
+  if (!stats) return '<section class="panel"><h2>Blitz stats</h2><p>No completed games yet.</p></section>';
   const metrics = [
     ['Games',stats.games],['Wins',stats.wins],['Win rate',Math.round(100*stats.wins/stats.games)+'%'],
     ['Rounds',stats.rounds],['Total points',stats.points],['Blitzes',stats.blitzes],
     ['Average per game',(stats.points/stats.games).toFixed(1)],['Average per round',(stats.points/stats.rounds).toFixed(1)],
     ['Best game',stats.bestGame],['Best round',stats.bestRound],
   ];
-  return `<section class="panel"><h2>Player stats</h2><dl class="player-stats">
+  return `<section class="panel"><h2>Blitz stats</h2><dl class="player-stats">
     ${metrics.map(([label,value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}
     </dl><h3>Recent games</h3><table class="recent-games">
     <thead><tr><th>Date</th><th>Result</th><th>Points</th><th>Blitzes</th></tr></thead>
@@ -450,7 +455,8 @@ function profile() {
   if (!account) return `<section class="panel"><p>This player profile is unavailable.</p>${back}</section>`;
   const heading = `<section class="panel"><h2>${accountAvatar(account.name,account.photo)}${escape(account.name)}</h2>
     <p>@${escape(account.username)}</p>${back}</section>`;
-  const stats = profileStats(account);
+  const blitz = completedPlayerStats(state.games.filter(game => game.status === 'completed')).get(account.id);
+  const stats = farkleProfileStats(account.id,blitz) + profileStats(account);
   if (!mine) return heading + stats;
   const others = state.players.filter(player => player.status === 'approved' && player.id !== account.id);
   const directory = others.length ? `<section class="panel"><h2>Players</h2><ul class="player-directory">
@@ -498,10 +504,12 @@ function render() {
     return;
   }
   displayed = JSON.stringify(state);
-  const pages = ['Play','Leaderboard','History','Profile'];
+  const pages = ['Play','Farkle','Leaderboard','History','Profile'];
   if (state.me.admin) pages.push('Accounts');
-  nav.innerHTML = pages.map(label => actionButton(label,'page',`data-page="${label}" aria-current="${page === label}"`)).join('') + actionButton('Sign out','logout');
-  content.innerHTML = ({Play:play,Leaderboard:() => history(true),History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  nav.innerHTML = pages.map(label => actionButton(label === 'Play' ? 'Blitz' : label,'page',`data-page="${label}" aria-current="${page === label}"`)).join('') + actionButton('Sign out','logout');
+  const farkleNav = page === 'Farkle' || page === 'FarkleHistory'
+    ? `<div class="actions farkle-nav">${actionButton('Farkle play','page','data-page="Farkle"')}${actionButton('Farkle history','page','data-page="FarkleHistory"')}</div>` : '';
+  content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,Leaderboard:() => history(true),History:() => history(false),Profile:profile,Accounts:accounts})[page]();
 }
 
 async function mutate(action, data, form) {
@@ -560,7 +568,26 @@ async function mutate(action, data, form) {
 document.addEventListener('click', event => {
   const button = event.target.closest('button[type=button][data-action]');
   if (!button || busy) return;
-  const { action,id,status } = button.dataset;
+  const { action,id,status,version } = button.dataset;
+  if (action === 'share_results') {
+    openShareResults(button.dataset.gameType,id);
+    return;
+  }
+  if (action === 'dismiss_farkle') {
+    sessionStorage.removeItem(farkleViewedKey);
+    trackFarkle(state.farkle_games);
+    render();
+    return;
+  }
+  if (action === 'farkle_preset') {
+    const field = button.closest('form').elements.points;
+    field.value = button.dataset.points;
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+    button.closest('details').open = false;
+    field.focus();
+    return;
+  }
+  if (action === 'farkle_undo' && !confirm('Undo the last action in this Farkle game?')) return;
   if (action === 'view_profile') {
     if (!state.players.some(player => player.id === id && player.status === 'approved')) return;
     profileFrom = page;
@@ -609,7 +636,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'reopen' && !confirm('Reopen this round for score corrections?')) return;
   if (action === 'finish' && !confirm('Finish now using completed rounds? Any scores in the current round will be discarded.')) return;
-  const data = {id,status,game:id};
+  const data = {id,status,game:id,version};
   if (Object.hasOwn(protectedActions,action)) {
     pendingConfirmation = {action,data};
     byId('confirm-passphrase-action').textContent = protectedActions[action] + '.';
@@ -732,9 +759,21 @@ content.addEventListener('keydown', event => {
 content.addEventListener('submit', event => {
   event.preventDefault();
   const form = event.target;
-  const action = form.dataset.action;
+  let action = form.dataset.action;
   const values = new FormData(form);
   const data = Object.fromEntries(values);
+  if (action === 'farkle_start') {
+    data.players = Array.from({length:8},(_,index) => data['seat'+index] === 'guest'
+      ? {name:data['guest'+index]} : {id:data['seat'+index]}).filter(player => player.id || player.name !== undefined && player.name !== null);
+    for (const key of Object.keys(data)) if (key.startsWith('seat') || key.startsWith('guest')) delete data[key];
+  }
+  if (action === 'farkle_turn') {
+    action = event.submitter?.value || 'farkle_roll';
+    data.game = form.dataset.game;
+    data.version = form.dataset.version;
+    data.hot = values.has('hot');
+    if (action === 'farkle_bust' && data.points && !confirm('Record a Farkle and discard the unsaved points in this field?')) return;
+  }
   if (action === 'start') {
     data.players = values.getAll('players').map(id => ({id}));
     data.players.push(...data.guests.split(',').map(name => name.trim()).filter(Boolean).map(name => ({name})));

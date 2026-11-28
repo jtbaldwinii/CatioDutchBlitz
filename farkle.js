@@ -1,0 +1,148 @@
+'use strict';
+
+const farkleViewedKey = 'catio-farkle-viewed-game';
+const specialRolls = [
+  ['Four of a kind',1000],['Five of a kind',2000],['Six of a kind',3000],
+  ['Straight, 1–6',1500],['Three pairs',1500],['Four of a kind plus a pair',1500],['Two triplets',2500],
+];
+
+function trackFarkle(games) {
+  const tracked = games.find(game => game.id === sessionStorage.getItem(farkleViewedKey));
+  if (tracked?.status === 'completed') return;
+  const active = games.find(game => game.status === 'active');
+  if (active) sessionStorage.setItem(farkleViewedKey,active.id);
+  else sessionStorage.removeItem(farkleViewedKey);
+}
+
+function farkleNewGame() {
+  const choices = state.players.filter(player => player.status === 'approved');
+  const options = choices.map(player => `<option value="${escape(player.id)}">${escape(player.name)} (@${escape(player.username)})</option>`).join('');
+  return `<section><h2>New Farkle game</h2><form data-action="farkle_start">
+    <fieldset class="farkle-roster"><legend>Players in turn order</legend>
+      ${Array.from({length:8},(_,index) => `<div class="farkle-seat">
+        <label>Seat ${index+1}<select name="seat${index}">
+          <option value="">Empty</option>${index ? options : options.replace('value="'+escape(state.me.id)+'"','value="'+escape(state.me.id)+'" selected')}<option value="guest">Guest</option>
+        </select></label>
+        <label class="farkle-guest">Guest name<input name="guest${index}" maxlength="40"></label>
+      </div>`).join('')}
+    </fieldset>
+    <p>500 to get on the board. Final turns begin at 10,000.</p>
+    <button class="primary">Start Farkle</button><p role="alert"></p>
+  </form></section>`;
+}
+
+function farkleCounts(game, pos) {
+  const turns = game.board.turns.filter(turn => turn.player === pos);
+  return {
+    turns:turns.length,
+    farkles:turns.filter(turn => turn.farkle).length,
+    forfeited:turns.reduce((sum,turn) => sum+turn.forfeited,0),
+    hot:turns.reduce((sum,turn) => sum+turn.rolls.filter(roll => roll.hot).length,0),
+    hotLoss:turns.reduce((sum,turn) => sum+(turn.rolls.some(roll => roll.hot) ? turn.forfeited : 0),0),
+    bestBank:Math.max(0,...turns.map(turn => turn.banked)),
+    biggestLoss:Math.max(0,...turns.map(turn => turn.forfeited)),
+  };
+}
+
+function farkleStandings(game) {
+  const players = [...game.board.players].sort((a,b) => b.score-a.score);
+  const completed = game.status === 'completed';
+  return `<div class="standings"><h3>${completed ? 'Final standings' : 'Banked scores'}</h3>
+    <ul class="standings-grid">${players.map(player => {
+      const leading = completed ? player.pos === game.board.winner : player.score>0 && player.score===players[0].score;
+      const counts = completed ? farkleCounts(game,player.pos) : null;
+      return `<li class="standing${leading ? ' leading' : ''}">
+        <div class="standing-name">${playerProfileLink(player.account_id,player.name,completed)}
+        ${leading ? `<span class="lead-label">${completed ? 'Winner' : 'Leading'}</span>` : ''}</div>
+        <strong class="standing-total">${player.score.toLocaleString()}</strong>
+        ${completed ? `<span class="round-delta">${counts.hot} hot dice · ${counts.forfeited.toLocaleString()} forfeited</span>`
+          : !player.opened ? '<span class="round-delta">Needs 500 to start</span>' : ''}
+      </li>`;
+    }).join('')}</ul></div>`;
+}
+
+function farkleTurnHistory(game) {
+  if (!game.board.turns.length) return '';
+  return `<details><summary>Turn and roll history</summary>
+    ${[...game.board.turns].reverse().map((turn, index) => `<div class="round-result">
+      <h4>Turn ${game.board.turns.length-index} · ${escape(game.board.players[turn.player].name)}</h4>
+      <p>${turn.farkle ? `Farkle${turn.rolls.some(roll => roll.hot) ? ' after hot dice' : ''} · ${turn.forfeited.toLocaleString()} forfeited · 0 banked`
+        : `${turn.banked.toLocaleString()} banked`}</p>
+      <ol>${turn.rolls.map(roll => `<li>${roll.farkle ? 'Farkle' : roll.points.toLocaleString()+(roll.hot ? ' · Hot dice' : '')}</li>`).join('')}</ol>
+    </div>`).join('')}</details>`;
+}
+
+function farkleResult(game, current = false) {
+  const host = game.host_id === state.me.id || state.me.admin;
+  return `<section class="history-game"><h2>${escape(game.board.players[game.board.winner]?.name ?? 'Player')} wins Farkle</h2>
+    ${gameTiming(game)}${farkleStandings(game)}${farkleTurnHistory(game)}
+    <div class="actions">${resultShareButton('farkle',game.id)}
+      ${current ? actionButton('Done','dismiss_farkle') : ''}
+      ${host && !state.farkle_games.some(g => g.status === 'active') ? farkleControl('Undo final action','farkle_undo',game) : ''}
+    </div></section>`;
+}
+
+function farkleControl(label, action, game) {
+  return actionButton(label,action,`data-id="${escape(game.id)}" data-version="${game.version}"`);
+}
+
+function farklePlay() {
+  const games = state.farkle_games;
+  const completed = games.find(game => game.status === 'completed' && game.id === sessionStorage.getItem(farkleViewedKey));
+  if (completed) return farkleResult(completed,true);
+  const game = games.find(game => game.status === 'active');
+  if (!game) return farkleNewGame();
+  const {players,current,queue,phase,rolls} = game.board;
+  const player = players[current];
+  const next = phase === 'normal' ? players[(current+1)%players.length] : players[queue[1]];
+  const host = game.host_id === state.me.id || state.me.admin;
+  const canScore = host || player.account_id === state.me.id;
+  const subtotal = rolls.reduce((points,roll) => points+roll.points,0);
+  return `<section class="farkle-play">
+    <div class="farkle-turn"><h2>${escape(player.name)} is up</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
+      ${phase === 'normal' ? '' : `<p>${phase === 'tie' ? 'Tiebreak' : 'Final round'} · ${queue.length} ${queue.length === 1 ? 'turn' : 'turns'} left</p>`}
+      <strong>${subtotal.toLocaleString()} at risk</strong>${rolls.at(-1)?.hot ? ' <span class="lead-label">Hot dice · roll all six</span>' : ''}
+    </div>
+    ${farkleStandings(game)}
+    ${canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
+      ${field('Points from this roll','points','number',`min="50" max="10000" step="50" inputmode="numeric" value="${escape(drafts.get('farkle/'+game.id+'/'+game.version)?.points)}"`)}
+      <details class="special-rolls"><summary>Special rolls</summary><div class="actions">
+        ${specialRolls.map(([name,points]) => actionButton(`${name} · ${points.toLocaleString()}`,'farkle_preset',`data-points="${points}"`)).join('')}
+      </div></details>
+      <label class="check"><input name="hot" type="checkbox" ${drafts.get('farkle/'+game.id+'/'+game.version)?.hot ? 'checked' : ''}> Hot dice</label>
+      <div class="actions"><button class="primary" name="choice" value="farkle_roll">Save roll</button>
+        <button name="choice" value="farkle_bank">Bank</button>
+        <button name="choice" value="farkle_bust" formnovalidate>Farkle</button></div>
+      <p role="alert"></p>
+    </form>` : `<p>Waiting for ${escape(player.name)} to record the roll.</p>`}
+    ${rolls.length ? `<p>Current rolls · ${rolls.map(roll => roll.points.toLocaleString()+(roll.hot ? ' (hot dice)' : '')).join(' · ')}</p>` : ''}
+    ${farkleTurnHistory(game)}
+    ${host ? `<div class="actions">${game.can_undo ? farkleControl('Undo last action','farkle_undo',game) : ''}${farkleControl('Cancel game','farkle_cancel',game)}</div>` : ''}
+  </section>`;
+}
+
+function farkleHistory() {
+  const games = state.farkle_games.filter(game => game.status === 'completed');
+  return games.length ? games.map(game => farkleResult(game)).join('') : '<section><h2>Farkle history</h2><p>No completed games yet.</p></section>';
+}
+
+function farkleProfileStats(id, blitzStats) {
+  const matches = state.farkle_games.filter(game => game.status === 'completed')
+    .map(game => [game,game.board.players.find(player => player.account_id === id)])
+    .filter(([,player]) => player);
+  const totalGames = matches.length+(blitzStats?.games ?? 0);
+  const farkleWins = matches.filter(([game,player]) => game.board.winner===player.pos).length;
+  const wins = farkleWins+(blitzStats?.wins ?? 0);
+  const overall = totalGames ? `<section class="panel"><h2>Overall</h2><p>${totalGames} ${totalGames === 1 ? 'game' : 'games'} · ${wins} ${wins === 1 ? 'win' : 'wins'} · ${Math.round(wins/totalGames*100)}% win rate</p></section>` : '';
+  if (!matches.length) return overall + '<section class="panel"><h2>Farkle stats</h2><p>No completed Farkle games yet.</p></section>';
+  const counts = matches.map(([game,player]) => farkleCounts(game,player.pos));
+  const sum = key => counts.reduce((total,count) => total+count[key],0);
+  const metrics = [
+    ['Games',matches.length],['Wins',farkleWins],['Win rate',Math.round(farkleWins/matches.length*100)+'%'],
+    ['Best banked turn',Math.max(...counts.map(c => c.bestBank))],['Hot dice',sum('hot')],
+    ['Farkle rate',Math.round(sum('farkles')/Math.max(1,sum('turns'))*100)+'%'],['Points forfeited',sum('forfeited')],
+    ['Forfeited after hot dice',sum('hotLoss')],['Biggest loss',Math.max(...counts.map(c => c.biggestLoss))],
+  ];
+  return overall+`<section class="panel"><h2>Farkle stats</h2><dl class="player-stats">
+    ${metrics.map(([label,value]) => `<div><dt>${label}</dt><dd>${value.toLocaleString()}</dd></div>`).join('')}</dl></section>`;
+}
