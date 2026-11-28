@@ -148,7 +148,8 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .virtual-dice{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}
 .virtual-die-choice{position:relative;display:inline-block}
 .virtual-die-choice input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-.virtual-die{display:grid;place-items:center;width:clamp(48px,13.3vw,58px);height:clamp(48px,13.3vw,58px);border:1px solid var(--line);border-radius:9px;background:var(--cream);color:var(--teal);font-size:clamp(41px,11.4vw,50px);line-height:1}
+.virtual-die{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;width:clamp(44px,12vw,58px);aspect-ratio:1;padding:5px;border:2px solid #b4a690;border-radius:11px;background:var(--cream);color:var(--teal)}
+.die-pip{width:70%;aspect-ratio:1;border-radius:50%;background:currentColor}
 .virtual-die-choice input:checked+.virtual-die{color:var(--cream);background:var(--teal);border-color:var(--teal)}
 .virtual-die-choice input:focus-visible+.virtual-die{outline:3px solid var(--gold);outline-offset:2px}
 .virtual-entry fieldset{margin:0;padding:5px 6px}
@@ -178,3 +179,39 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
   background:#a32e2f;color:#fff;border-color:#a32e2f
 }
 .farkle-last-turn{margin:0;padding:7px 10px;border-radius:8px;background:#eee6d5;color:var(--teal);font-size:14px;overflow-wrap:anywhere}
+
+@media(max-width:600px){
+  main:has(.farkle-play){padding:10px 8px 30px}
+  main:has(.farkle-play)::before{height:5px;margin-bottom:7px}
+  main:has(.farkle-play) header{align-items:center;margin-bottom:5px;gap:4px}
+  main:has(.farkle-play) h1{font-size:clamp(25px,7vw,34px);margin:2px 0;letter-spacing:-.75px}
+  main:has(.farkle-play) header small{font-size:9px}
+  main:has(.farkle-play) .toolbar{flex-wrap:nowrap;overflow-x:auto;gap:3px;width:100%}
+  main:has(.farkle-play) .toolbar button{flex:1 0 auto;padding:4px 5px;font-size:12px;min-height:44px;margin:0}
+  main:has(.farkle-play) #notice{margin:4px 0;min-height:0;font-size:13px}
+  main:has(.farkle-play) #notice:empty{display:none}
+  .farkle-nav{margin:4px 0}
+  .farkle-nav button{margin:0;padding:4px 8px;font-size:13px;min-height:44px}
+  .farkle-play{padding:8px;margin:6px 0}
+  .farkle-play>.standings{padding:7px;margin:0 0 7px}
+  .farkle-play .standings h3{font-size:18px;margin:0 0 4px}
+  .farkle-play .standings-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .farkle-play .standing{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 4px;padding:4px 6px;border-radius:7px}
+  .farkle-play .standing-name{font-size:13px}
+  .farkle-play .standing-total{font-size:18px;margin:0}
+  .farkle-play .standing .lead-label{font-size:10px;padding:1px 3px}
+  .farkle-play .standing .round-delta{grid-column:1/-1;font-size:11px}
+  .farkle-turn-area{gap:5px}
+  .farkle-last-turn{padding:4px 6px;font-size:12px}
+  .farkle-turn{padding:7px;gap:7px}
+  .farkle-turn .account-avatar{width:40px;height:40px}
+  .farkle-turn-info h2{font-size:18px}
+  .farkle-turn p{font-size:12px;margin:1px 0}
+  .farkle-turn-info strong{font-size:16px}
+  .virtual-entry fieldset{padding:2px 3px}
+  .virtual-entry legend,.virtual-points{font-size:13px}
+  .farkle-play .virtual-dice{gap:2px}
+  .farkle-play .virtual-die{width:clamp(44px,13vw,54px);padding:4px}
+  .virtual-entry .actions{gap:4px}
+  .virtual-entry .actions button{margin:0;padding:4px 8px;min-height:44px}
+}
