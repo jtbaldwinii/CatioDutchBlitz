@@ -18,16 +18,29 @@ let pendingRead;
 let displayed;
 const drafts = new Map();
 const viewedGameKey = 'catio-blitz-viewed-game';
-const deckColors = {red:'Red',blue:'Blue',green:'Green',yellow:'Yellow'};
-const deckSymbols = {pump:'Pump',plow:'Plow',pail:'Pail',carriage:'Carriage'};
-
+const deckPacks = {
+  green: {name:'Original Green',decks:['red-carriage','green-pump','blue-plow','yellow-pail']},
+  blue: {name:'Blue Expansion',decks:['red-plow','green-pail','blue-pump','yellow-carriage']},
+  purple: {name:'Purple Expansion',decks:['orange-hat','navy-wheelbarrow','pink-watering_can','purple-butter_churn']},
+};
+const deckColors = {red:'Red',blue:'Blue',green:'Green',yellow:'Yellow',orange:'Orange',navy:'Navy blue',pink:'Pink',purple:'Purple'};
+const deckSymbols = {
+  carriage:['Carriage','M3 10h14l-2 6H5zm12 2 5-5M6 18a2 2 0 1 0 0 .1m10-.1a2 2 0 1 0 0 .1'],
+  pump:['Pump','M6 21h12M10 21V5h4v16M8 5h8l4 4m-6 1H7l-3 3v3'],
+  plow:['Plow','M3 4l7 10m-2 1 11-5-4 10H5zm7-3 4-7 3 2'],
+  pail:['Pail','M5 9h14l-2 12H7zm2 0V7a5 5 0 0 1 10 0v2'],
+  hat:['Hat','M3 16h18M6 16l2-8 4 1 4-1 2 8M8 13h8'],
+  wheelbarrow:['Wheelbarrow','m3 8 3 8h10l2-5-15-3m14 5 4-4M9 16l-2 4m8-4 3 4m-2-1a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+  watering_can:['Watering can','M8 10h10v10H8zm10 2h3v5h-3M8 13 3 8 2 9l6 8m2-7V6h6v4'],
+  butter_churn:['Butter churn','M7 8h10l-1 13H8zm-1 0h12M12 8V3m-3 0h6M8 13h8m-8 4h8'],
+};
 
 async function rpc(action, data = {}) {
-  const endpoint = {finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
+  const endpoint = {start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action:['delete_game','deck'].includes(action) ? undefined : action, data, session_token:token }),
+    body: JSON.stringify({ action:['start','delete_game','deck'].includes(action) ? undefined : action, data, session_token:token }),
     signal: AbortSignal.timeout(12000),
     cache: 'no-store',
   });
@@ -167,22 +180,33 @@ function rounds(game, results = roundStandings(game)) {
 function deckMarker(player) {
   const color = deckColors[player.deck_color];
   const symbol = deckSymbols[player.deck_symbol];
-  if (!color && !symbol) return '';
-  return `<span class="deck-marker" data-color="${color ? player.deck_color : ''}">${[color,symbol].filter(Boolean).join(' ')}</span>`;
+  if (!color || !symbol) return '';
+  return `<span class="deck-marker" data-color="${player.deck_color}">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${symbol[1]}"/></svg>
+    <span>${color} ${symbol[0]}</span></span>`;
+}
+
+function gameDecks(game) {
+  return (game.deck_packs ?? ['green']).flatMap(pack => deckPacks[pack]?.decks ?? []);
 }
 
 function deckOptions(game, host) {
   const editable = game.participants.filter(player => host || player.player_id === state.me.id);
   if (!editable.length) return '';
-  const select = (label, name, options, current) => `<label>${label}<select name="${name}">
-    <option value="">None</option>
-    ${Object.entries(options).map(([value,text]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${text}</option>`).join('')}
-    </select></label>`;
+  const decks = gameDecks(game);
   return `<details class="deck-options"><summary>Deck markers</summary><div class="grid">${editable.map(player => `
     <form class="card" data-action="deck" data-game="${game.id}" data-player="${player.id}">
       <h3>${escape(player.display_name)}</h3>
-      ${select('Color','color',deckColors,player.deck_color)}
-      ${select('Symbol','symbol',deckSymbols,player.deck_symbol)}
+      <fieldset><legend>Deck</legend>
+        <label class="check"><input type="radio" name="deck" value="" ${player.deck_color ? '' : 'checked'}> No marker</label>
+        ${decks.map(deck => {
+          const [color,symbol] = deck.split('-');
+          return `<label class="check"><input type="radio" name="deck" value="${deck}"
+            ${player.deck_color === color && player.deck_symbol === symbol ? 'checked' : ''}>
+            ${deckMarker({deck_color:color,deck_symbol:symbol})}</label>`;
+        }).join('')}
+      </fieldset>
       <button>Save deck marker</button><span role="alert"></span>
     </form>`).join('')}</div></details>`;
 }
@@ -206,6 +230,9 @@ function play() {
         <select name="blitz_penalty"><option value="2">2 points (standard deduction)</option><option value="1">1 point (house rule)</option></select>
       </label>
       <p class="scoring-note">Round scores have a minimum of 0 points.</p>
+      <fieldset><legend>Deck packs in play</legend>
+        ${Object.entries(deckPacks).map(([id,pack]) => `<label class="check"><input type="checkbox" name="deck_packs" value="${id}" ${id === 'green' ? 'checked' : ''}> ${pack.name}</label>`).join('')}
+      </fieldset>
       <button class="primary">Start game</button></form></section>`;
   }
   const round = game.rounds.find(round => round.number === game.current_round);
@@ -407,13 +434,18 @@ content.addEventListener('submit', event => {
     data.players = values.getAll('players').map(id => ({id}));
     data.players.push(...data.guests.split(',').map(name => name.trim()).filter(Boolean).map(name => ({name})));
     delete data.guests;
+    data.deck_packs = values.getAll('deck_packs');
   }
   if (action === 'score') {
     const {game,round,player} = form.dataset;
     Object.assign(data,{game,round,player});
   }
   if (action === 'cancel' || action === 'deck') data.game = form.dataset.game;
-  if (action === 'deck') data.player = form.dataset.player;
+  if (action === 'deck') {
+    data.player = form.dataset.player;
+    [data.color,data.symbol] = (data.deck ?? '').split('-');
+    delete data.deck;
+  }
   mutate(action,data,form);
 });
 render();
