@@ -48,6 +48,53 @@ const deckSymbols = {
   butter_churn:['Butter churn','M7 8h10l-1 13H8zm-1 0h12M12 8V3m-3 0h6M8 13h8m-8 4h8'],
 };
 
+const gameLink = new URLSearchParams(location.search);
+let openLinkedGame = gameLink.has('game') && gameLink.has('id');
+
+function shareGameButton(type,id) {
+  return actionButton('Share game','share_game',`data-game-type="${type}" data-id="${escape(id)}"`);
+}
+
+async function shareGame(type,id) {
+  const game = (type === 'farkle' ? state.farkle_games : state.games)
+    .find(item => item.id === id && item.status === 'active');
+  if (!game) return notice('This game is no longer active.');
+  const url = new URL('/',location.origin);
+  url.searchParams.set('game',type);
+  url.searchParams.set('id',id);
+  const title = type === 'farkle' ? 'Farkle' : 'Dutch Blitz';
+  try {
+    if (navigator.share) {
+      await navigator.share({title:'Catio Game Room',text:`${title} has started. Join the game!`,url:url.href});
+      return;
+    }
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+  }
+  try {
+    await navigator.clipboard.writeText(url.href);
+    notice('Game link copied.');
+  } catch {
+    prompt('Copy this game link',url.href);
+  }
+}
+
+function routeLinkedGame(next) {
+  if (!openLinkedGame) return;
+  openLinkedGame = false;
+  const type = gameLink.get('game');
+  const id = gameLink.get('id');
+  if (type !== 'farkle' && type !== 'blitz') return;
+  const games = type === 'farkle' ? next.farkle_games : next.games;
+  const game = games.find(item => item.id === id && ['active','completed'].includes(item.status));
+  if (!game) {
+    notice('The linked game is unavailable.');
+    return;
+  }
+  page = type === 'farkle' ? 'Farkle' : 'Play';
+  sessionStorage.setItem(type === 'farkle' ? farkleViewedKey : viewedGameKey,id);
+}
+
 async function rpc(action, data = {}) {
   const endpoint = action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
@@ -95,6 +142,7 @@ async function sync(force = false) {
       else sessionStorage.removeItem(viewedGameKey);
     }
     trackFarkle(next.farkle_games);
+    routeLinkedGame(next);
     state = next;
     byId('sync').textContent = 'Synced';
     if (force || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus, select:focus'))) {
@@ -310,6 +358,7 @@ function play() {
     ${game.blitz_penalty ? `<p class="scoring-note desktop-scoring-note">−${game.blitz_penalty} per card left in the Blitz pile · 0-point minimum</p>` : ''}${gameTiming(game)}</div>
     ${standings(game, last)}
     ${ready ? '<p>Exactly one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
+    <div class="actions game-share">${shareGameButton('blitz',game.id)}</div>
     <div class="grid score-grid">${cards}</div>${rounds(game, results)}
     ${deckOptions(game,host)}
     ${host && round.number > 1 && !round.scores.length ? actionButton('Reopen previous round','reopen',`data-id="${game.id}"`) : ''}
@@ -573,6 +622,10 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button[type=button][data-action]');
   if (!button || busy) return;
   const { action,id,status,version } = button.dataset;
+  if (action === 'share_game') {
+    shareGame(button.dataset.gameType,id);
+    return;
+  }
   if (action === 'share_results') {
     openShareResults(button.dataset.gameType,id);
     return;

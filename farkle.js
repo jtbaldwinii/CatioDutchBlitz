@@ -223,6 +223,7 @@ function farklePlay() {
     </form>` : `<p>Waiting for ${escape(player.name)} to record the roll.</p>`}
     </div>
     ${rolls.length ? `<p>Current rolls · ${rolls.map(roll => roll.points.toLocaleString()+(roll.hot ? ' (hot dice)' : '')).join(' · ')}</p>` : ''}
+    <div class="actions game-share">${shareGameButton('farkle',game.id)}</div>
     ${farkleTurnHistory(game)}
     ${host ? `<div class="actions">${game.can_undo ? farkleControl('Undo last action','farkle_undo',game) : ''}${farkleControl('Cancel game','farkle_cancel',game)}</div>` : ''}
   </section>`;
