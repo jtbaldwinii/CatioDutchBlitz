@@ -354,13 +354,20 @@ async function loadProfilePhoto(file) {
   return image;
 }
 
-function drawProfilePhoto(canvas, image, zoom) {
-  const size = Math.min(image.naturalWidth,image.naturalHeight) / zoom;
+function drawProfilePhoto(canvas, edit, dx = 0, dy = 0) {
+  const {image,zoom} = edit;
+  const {naturalWidth,naturalHeight} = image;
+  const size = Math.min(naturalWidth,naturalHeight) / zoom;
+  const pixels = canvas.getBoundingClientRect().width || canvas.width;
+  const left = Math.max(0,Math.min(naturalWidth-size,edit.x-size/2-dx*size/pixels));
+  const top = Math.max(0,Math.min(naturalHeight-size,edit.y-size/2-dy*size/pixels));
+  edit.x = left + size/2;
+  edit.y = top + size/2;
   const width = canvas.width;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0,0,width,width);
-  ctx.drawImage(image,(image.naturalWidth-size)/2,(image.naturalHeight-size)/2,size,size,0,0,width,width);
+  ctx.drawImage(image,left,top,size,size,0,0,width,width);
 }
 
 function saveProfileCrop(form) {
@@ -380,7 +387,8 @@ function profile() {
       ${photo ? `<img src="data:image/jpeg;base64,${escape(state.me.photo)}" alt="Your profile photo" width="88" height="88">` : ''}
       <form data-action="photo"><p class="scoring-note">Signed-in players can see your photo in game results.</p><label>Profile photo<input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif" required></label>
         <div class="photo-crop" hidden>
-          <canvas width="128" height="128" role="img" aria-label="Profile photo crop preview"></canvas>
+          <canvas width="128" height="128" tabindex="0" role="img" aria-label="Profile photo crop preview" aria-describedby="photo-position-help"></canvas>
+          <p id="photo-position-help" class="scoring-note">Drag the photo or use the arrow keys to position it.</p>
           <label>Zoom <input type="range" name="zoom" min="1" max="3" step="0.05" value="1"></label>
         </div>
         <div class="actions"><button disabled>Save photo</button>${photo ? actionButton('Remove photo','photo') : ''}</div><span role="alert"></span>
@@ -498,7 +506,7 @@ content.addEventListener('change', async event => {
   if (!form || input.name !== 'file') return;
   content.dataset.editing = 'true';
 
-  const edit = {};
+  const edit = {zoom:1};
   photoEdits.set(form,edit);
   const error = form.querySelector('[role=alert]');
   const save = form.querySelector('button[type=submit], button:not([type])');
@@ -513,8 +521,10 @@ content.addEventListener('change', async event => {
   try {
     edit.image = await loadProfilePhoto(input.files[0]);
     if (!form.isConnected || photoEdits.get(form) !== edit) return;
-    drawProfilePhoto(crop.querySelector('canvas'),edit.image,1);
+    edit.x = edit.image.naturalWidth/2;
+    edit.y = edit.image.naturalHeight/2;
     crop.hidden = false;
+    drawProfilePhoto(crop.querySelector('canvas'),edit);
     save.disabled = false;
   } catch (problem) {
     if (photoEdits.get(form) === edit) error.textContent = problem.message;
@@ -526,8 +536,11 @@ content.addEventListener('input', event => {
   if (!form) return;
   if (!form.dataset.draft) content.dataset.editing = 'true';
   if (form.dataset.action === 'photo' && event.target.name === 'zoom') {
-    const image = photoEdits.get(form)?.image;
-    if (image) drawProfilePhoto(form.querySelector('canvas'),image,event.target.valueAsNumber);
+    const edit = photoEdits.get(form);
+    if (edit?.image) {
+      edit.zoom = event.target.valueAsNumber;
+      drawProfilePhoto(form.querySelector('canvas'),edit);
+    }
   }
   if (form.dataset.draft) {
     drafts.set(form.dataset.draft,Object.fromEntries(new FormData(form)));
@@ -536,6 +549,41 @@ content.addEventListener('input', event => {
     }
   }
 });
+content.addEventListener('pointerdown', event => {
+  const canvas = event.target.closest('.photo-crop canvas');
+  if (!canvas || !event.isPrimary || event.button !== 0) return;
+  const edit = photoEdits.get(canvas.closest('form'));
+  if (!edit?.image) return;
+  edit.drag = {id:event.pointerId,x:event.clientX,y:event.clientY};
+  canvas.setPointerCapture(event.pointerId);
+});
+
+content.addEventListener('pointermove', event => {
+  const canvas = event.target.closest('.photo-crop canvas');
+  if (!canvas) return;
+  const edit = photoEdits.get(canvas.closest('form'));
+  if (!edit?.drag || edit.drag.id !== event.pointerId) return;
+  drawProfilePhoto(canvas,edit,event.clientX-edit.drag.x,event.clientY-edit.drag.y);
+  edit.drag.x = event.clientX;
+  edit.drag.y = event.clientY;
+});
+
+content.addEventListener('lostpointercapture', event => {
+  const canvas = event.target.closest('.photo-crop canvas');
+  const edit = canvas && photoEdits.get(canvas.closest('form'));
+  if (edit?.drag?.id === event.pointerId) delete edit.drag;
+});
+
+content.addEventListener('keydown', event => {
+  const canvas = event.target.closest('.photo-crop canvas');
+  const offset = {ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,-6],ArrowDown:[0,6]}[event.key];
+  if (!canvas || !offset) return;
+  const edit = photoEdits.get(canvas.closest('form'));
+  if (!edit?.image) return;
+  event.preventDefault();
+  drawProfilePhoto(canvas,edit,...offset);
+});
+
 content.addEventListener('submit', event => {
   event.preventDefault();
   const form = event.target;
