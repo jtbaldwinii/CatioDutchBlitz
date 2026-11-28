@@ -144,7 +144,7 @@ function virtualDiceEntry(game, canScore, subtotal) {
     ${dice ? `<fieldset><legend>Choose scoring dice to keep</legend><div class="virtual-dice">${diceView}</div></fieldset>
       <p class="virtual-points" role="status">${points ? `${points.toLocaleString()} selected` : 'Select scoring dice'}${points && selected.length===dice.length ? ' · Hot dice' : ''}</p>
       <div class="actions"><button class="primary" name="choice" value="farkle_virtual_continue" ${points ? '' : 'disabled'}>Roll again</button>
-        <button name="choice" value="farkle_virtual_bank" ${points && subtotal+points>=needed ? '' : 'disabled'}>Bank</button></div>`
+        <button name="choice" value="farkle_virtual_bank" ${points && subtotal+points>=needed ? '' : 'disabled'}>Bank</button><button class="secondary" name="choice" value="farkle_virtual_bust">Call Farkle</button></div>`
       : '<button class="primary" name="choice" value="farkle_virtual_roll">Roll six dice</button>'}
     <p role="alert"></p>
   </form>`;
@@ -182,7 +182,7 @@ function farklePlay() {
     ${pendingBust.faces ? `<div class="virtual-dice" aria-label="Failed roll">${pendingBust.faces.map(face =>
       `<span class="virtual-die" role="img" aria-label="Rolled ${face}">${dieFaces[face-1]}</span>`).join('')}</div>` : ''}
     <p>${subtotal.toLocaleString()} forfeited · 0 banked</p>
-    ${canScore ? farkleControl(next ? 'Continue to '+escape(next.name) : 'Continue','farkle_ack_bust',game)
+    ${canScore ? farkleControl('Farkle &amp; pass turn','farkle_ack_bust',game)
       : '<p>Waiting for the active player or host to continue.</p>'}
   </div>` : '';
   return `<section class="farkle-play">

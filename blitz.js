@@ -773,7 +773,7 @@ content.addEventListener('submit', event => {
   }
   if (action === 'farkle_virtual_turn') {
     action = event.submitter?.value || '';
-    if (!['farkle_virtual_roll','farkle_virtual_continue','farkle_virtual_bank'].includes(action)) return;
+    if (!['farkle_virtual_roll','farkle_virtual_continue','farkle_virtual_bank','farkle_virtual_bust'].includes(action)) return;
     Object.assign(data,{game:form.dataset.game,version:form.dataset.version,kept:values.getAll('kept')});
   }
   if (action === 'farkle_turn') {
