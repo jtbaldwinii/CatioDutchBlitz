@@ -235,7 +235,7 @@ function farkleLeaderboard() {
       players.set(player.account_id,stats);
     }
   }
-  const rows = [...players.values()].sort((a,b) => b.wins-a.wins || b.best-a.best || a.name.localeCompare(b.name));
+  const rows = [...players.values()].sort((a,b) => b.wins-a.wins || b.best-a.best || a.name.localeCompare(b.name)).slice(0,5);
   return `<section><h2>Farkle leaderboard</h2>
     ${rows.length ? `<table><thead><tr><th>Player</th><th>Games</th><th>Wins</th><th>Win %</th><th>Best score</th><th>Hot dice</th></tr></thead>
     <tbody>${rows.map(row => `<tr><td>${playerProfileLink(row.id,row.name)}</td><td>${row.games}</td><td>${row.wins}</td>

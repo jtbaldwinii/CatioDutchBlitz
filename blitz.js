@@ -22,7 +22,6 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
 let token = sessionStorage.getItem(storageKey);
 let state;
 let page = 'Play';
-let leaderboardType = 'blitz';
 let selectedProfile;
 let profileFrom;
 let authPage = 'login';
@@ -374,7 +373,7 @@ function history(leaderboard) {
     return `<section><h2>Game history</h2><div class="history-list">${entries.join('')}</div></section>`;
   }
   const stats = completedPlayerStats(games);
-  const rows = [...stats.values()].sort((a,b) => b.wins-a.wins || b.points-a.points || a.name.localeCompare(b.name));
+  const rows = [...stats.values()].sort((a,b) => b.wins-a.wins || b.points-a.points || a.name.localeCompare(b.name)).slice(0,5);
   return `<section><h2>Blitz leaderboard</h2><p>Registered players in completed games</p>
     ${rows.length ? `<table><thead><tr><th>Player</th><th>Games</th><th>Wins</th><th>Win %</th><th>Points</th><th>Blitzes</th></tr></thead>
     <tbody>${rows.map(r => `<tr><td>${playerProfileLink(r.id,r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${Math.round(100*r.wins/r.games)}%</td><td>${r.points}</td><td>${r.blitzes}</td></tr>`).join('')}</tbody></table>`
@@ -495,10 +494,7 @@ function accounts() {
 }
 
 function leaderboard() {
-  const controls = `<nav class="actions" aria-label="Leaderboard game">
-    ${[['blitz','Blitz'],['farkle','Farkle']].map(([id,label]) => actionButton(label,'leaderboard_type',
-      `data-id="${id}" aria-pressed="${id === leaderboardType}" aria-current="${id === leaderboardType}"`)).join('')}</nav>`;
-  return controls + (leaderboardType === 'farkle' ? farkleLeaderboard() : history(true));
+  return history(true) + farkleLeaderboard();
 }
 
 function render() {
@@ -577,14 +573,6 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button[type=button][data-action]');
   if (!button || busy) return;
   const { action,id,status,version } = button.dataset;
-  if (action === 'leaderboard_type') {
-    if (id === 'blitz' || id === 'farkle') {
-      leaderboardType = id;
-      render();
-      content.querySelector('[data-action=leaderboard_type][aria-pressed=true]')?.focus();
-    }
-    return;
-  }
   if (action === 'share_results') {
     openShareResults(button.dataset.gameType,id);
     return;
