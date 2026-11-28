@@ -167,3 +167,13 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .farkle-turn-info{min-width:0;overflow-wrap:anywhere}
 .farkle-turn-info h2{font-size:clamp(20px,5vw,27px)}
 .farkle-turn-info strong{font-size:20px}
+.farkle-entry button:is([value=farkle_roll],[value=farkle_virtual_roll],[value=farkle_virtual_continue]){
+  background:#24596d;color:#fff
+}
+.farkle-entry button:is([value=farkle_bank],[value=farkle_virtual_bank]){
+  background:#36633e;color:#fff
+}
+.farkle-entry button:is([value=farkle_bust],[value=farkle_virtual_bust]),
+.farkle-bust button[data-action=farkle_ack_bust]{
+  background:#a32e2f;color:#fff;border-color:#a32e2f
+}
