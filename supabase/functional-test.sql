@@ -30,10 +30,8 @@ begin
   admin_token := public.catio_v2('login',jsonb_build_object('username',sample_user||'a','password','fixture-admin-phrase'))->>'token';
   assert admin_token is not null;
   invite := public.catio_v2('issue_invite','{}',admin_token)->>'code';
-  assert public.catio_v2('register',jsonb_build_object('invite',invite,'username',sample_user,'name','Fixture Player','password','fixture-player-phrase'))->>'status'='pending';
-  assert public.catio_v2('login',jsonb_build_object('username',sample_user,'password','fixture-player-phrase'))->>'error'='Account not approved';
+  assert public.catio_v2('register',jsonb_build_object('invite',invite,'username',sample_user,'name','Fixture Player','password','fixture-player-phrase'))->>'status'='approved';
   select id into player_id from blitz_v2.players where username=sample_user;
-  perform public.catio_v2('approve',jsonb_build_object('id',player_id,'status','approved'),admin_token);
   player_token := public.catio_v2('login',jsonb_build_object('username',sample_user,'password','fixture-player-phrase'))->>'token';
   assert player_token is not null;
   perform public.catio_v2('profile','{"name":"Fixture Player","email":"test@example.test","phone":"123"}',player_token);

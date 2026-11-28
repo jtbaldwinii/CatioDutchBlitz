@@ -517,7 +517,7 @@ async function mutate(action, data, form) {
     } else if (action === 'register' || action === 'recover') {
       authPage = 'login';
       render();
-      notice(action === 'register' ? 'Account requested. An administrator must approve it before you can sign in.' : 'Passphrase reset. You can now sign in.');
+      notice(action === 'register' ? 'Account created. You can sign in now.' : 'Passphrase reset. You can now sign in.');
     } else if (action === 'issue_invite') {
       notice(`Share this single-use invitation code privately. It expires in 24 hours. ${result.code}`);
     } else if (action === 'issue_code') {
