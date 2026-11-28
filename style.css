@@ -117,3 +117,11 @@ select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .photo-crop canvas:active{cursor:grabbing}
 .photo-crop canvas:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .photo-crop .scoring-note{margin-bottom:6px}
+button.profile-link{color:inherit;background:transparent;text-align:left;min-height:0;font:inherit;margin:0;padding:2px;text-decoration:underline;text-underline-offset:3px;border-radius:6px;overflow-wrap:anywhere}
+.player-directory{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:4px}
+.player-directory .profile-link{min-height:44px}
+.player-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}
+.player-stats>div{padding:8px;border:1px solid var(--line);border-radius:10px}
+.player-stats dt{font-size:13px;color:#66563c}
+.player-stats dd{margin:0;color:var(--teal);font-size:23px;font-weight:750;font-variant-numeric:tabular-nums}
+.recent-games td,.recent-games th{padding-inline:3px}

@@ -12,6 +12,8 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
 let token = sessionStorage.getItem(storageKey);
 let state;
 let page = 'Play';
+let selectedProfile;
+let profileFrom;
 let authPage = 'login';
 let busy = false;
 let pendingRead;
@@ -56,6 +58,8 @@ function clearSession() {
   token = null;
   state = undefined;
   displayed = undefined;
+  selectedProfile = undefined;
+  profileFrom = undefined;
   sessionStorage.removeItem(storageKey);
   sessionStorage.removeItem(viewedGameKey);
   drafts.clear();
@@ -149,6 +153,14 @@ function accountAvatar(name, photo) {
     : `<span class="account-avatar" aria-hidden="true">${escape(initials)}</span>`;
 }
 
+function playerProfileLink(id, name, showAvatar = false) {
+  const account = state.players.find(player => player.id === id && player.status === 'approved');
+  const label = `${showAvatar ? accountAvatar(name,account?.photo) : ''}${escape(name)}`;
+  return account
+    ? `<button type="button" class="profile-link" data-action="view_profile" data-id="${account.id}">${label}</button>`
+    : label;
+}
+
 function standings(game, last, final = false) {
   const ranked = last?.ranked ?? game.participants;
   const lead = last?.leaders[0];
@@ -167,7 +179,7 @@ function standings(game, last, final = false) {
       const tied = last?.leaders.length > 1;
       const label = final ? (tied ? 'Co-winner' : 'Winner') : (tied ? 'Tied lead' : 'Leader');
       return `<li class="${leading ? 'standing leading' : 'standing'}">
-        <div class="standing-name">${final ? accountAvatar(player.display_name,state.players.find(account => account.id === player.player_id)?.photo) : ''}${escape(player.display_name)}${leading ? ` <span class="lead-label">${label}</span>` : ''} ${deckMarker(player)}</div>
+        <div class="standing-name">${final ? playerProfileLink(player.player_id,player.display_name,true) : escape(player.display_name)}${leading ? ` <span class="lead-label">${label}</span>` : ''} ${deckMarker(player)}</div>
         <strong class="standing-total">${last?.totals.get(player.id) ?? 0}</strong>
         <span class="blitz-count">${blitzCount(last?.blitzes.get(player.id) ?? 0)}</span>
         ${last ? `<span class="round-delta">${signed(last.points.get(player.id) ?? 0)} last round</span>` : ''}
@@ -180,7 +192,7 @@ function rounds(game, results = roundStandings(game)) {
   return `<details><summary>Round-by-round standings</summary>${[...results].reverse().map(round => `<div class="round-result">
     <h4>After round ${round.number}</h4>
     <p>${leaderNames(round.leaders)} ${round.leaders.length === 1 ? 'leading' : 'tied for the lead'}</p>
-    <ul>${round.ranked.map(player => `<li>${escape(player.display_name)} <strong>${round.totals.get(player.id)}</strong>
+    <ul>${round.ranked.map(player => `<li>${playerProfileLink(player.player_id,player.display_name)} <strong>${round.totals.get(player.id)}</strong>
       <span class="muted">(${signed(round.points.get(player.id) ?? 0)} this round)</span>${round.roundBlitzes.has(player.id) ? ' <span class="blitz-count">Blitz</span>' : ''}</li>`).join('')}</ul>
     </div>`).join('')}</details>`;
 }
@@ -299,40 +311,55 @@ function play() {
     </details>` : ''}</section>`;
 }
 
+function completedPlayerStats(games) {
+  const byPlayer = new Map();
+  for (const game of games) {
+    const results = roundStandings(game);
+    const final = results.at(-1);
+    if (!final) continue;
+    for (const player of game.participants) {
+      if (!player.player_id) continue;
+      const row = byPlayer.get(player.player_id) || {id:player.player_id,name:player.display_name,games:0,wins:0,points:0,blitzes:0,rounds:0,bestGame:-Infinity,bestRound:-Infinity,recent:[]};
+      const points = final.totals.get(player.id);
+      const blitzes = final.blitzes.get(player.id);
+      const won = final.leaders.includes(player);
+      row.games++;
+      row.wins += Number(won);
+      row.points += points;
+      row.blitzes += blitzes;
+      row.rounds += results.length;
+      row.bestGame = Math.max(row.bestGame,points);
+      for (const round of results) row.bestRound = Math.max(row.bestRound,round.points.get(player.id) ?? 0);
+      if (row.recent.length < 5) row.recent.push({ended:game.ended_at,points,blitzes,won});
+      byPlayer.set(player.player_id,row);
+    }
+  }
+  return byPlayer;
+}
+
 function history(leaderboard) {
   const games = state.games.filter(game => game.status === 'completed');
   if (!games.length) return `<section><h2>${leaderboard ? 'Leaderboard' : 'Game history'}</h2><p>No completed games yet.</p></section>`;
-  const active = state.games.some(game => game.status === 'active');
-  const stats = new Map();
-  const entries = [];
-  for (const game of games) {
-    const results = roundStandings(game);
-    const last = results.at(-1);
-    if (!leaderboard) {
+  if (!leaderboard) {
+    const active = state.games.some(game => game.status === 'active');
+    const entries = games.map(game => {
+      const results = roundStandings(game);
+      const last = results.at(-1);
       const admin = state.me.admin || game.host_id === state.me.id;
-      entries.push(`<article class="card history-game">${gameTiming(game)}
+      return `<article class="card history-game">${gameTiming(game)}
         ${standings(game,last,true)}${rounds(game,results)}
         ${admin ? `<div class="actions">
           ${!active && last ? actionButton('Reopen final round','reopen',`data-id="${game.id}"`) : ''}
           ${actionButton('Delete game','delete_game',`data-id="${game.id}"`)}
-        </div>` : ''}</article>`);
-      continue;
-    }
-    for (const player of game.participants) {
-      if (!player.player_id) continue;
-      const row = stats.get(player.player_id) || { name:player.display_name, games:0,wins:0,points:0,blitzes:0 };
-      row.games++;
-      row.wins += Number(last?.leaders.includes(player) ?? false);
-      row.points += last?.totals.get(player.id) ?? 0;
-      row.blitzes += last?.blitzes.get(player.id) ?? 0;
-      stats.set(player.player_id,row);
-    }
+        </div>` : ''}</article>`;
+    });
+    return `<section><h2>Game history</h2><div class="history-list">${entries.join('')}</div></section>`;
   }
-  if (!leaderboard) return `<section><h2>Game history</h2><div class="history-list">${entries.join('')}</div></section>`;
+  const stats = completedPlayerStats(games);
   const rows = [...stats.values()].sort((a,b) => b.wins-a.wins || b.points-a.points || a.name.localeCompare(b.name));
   return `<section><h2>Leaderboard</h2><p>Registered players in completed games</p>
     ${rows.length ? `<table><thead><tr><th>Player</th><th>Games</th><th>Wins</th><th>Win %</th><th>Points</th><th>Blitzes</th></tr></thead>
-    <tbody>${rows.map(r => `<tr><td>${escape(r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${Math.round(100*r.wins/r.games)}%</td><td>${r.points}</td><td>${r.blitzes}</td></tr>`).join('')}</tbody></table>`
+    <tbody>${rows.map(r => `<tr><td>${playerProfileLink(r.id,r.name)}</td><td>${r.games}</td><td>${r.wins}</td><td>${Math.round(100*r.wins/r.games)}%</td><td>${r.points}</td><td>${r.blitzes}</td></tr>`).join('')}</tbody></table>`
     : '<p>No registered players have completed a game.</p>'}</section>`;
 }
 
@@ -384,9 +411,44 @@ function saveProfileCrop(form) {
   throw Error('Could not resize that photo. Try a smaller image.');
 }
 
+function profileStats(account) {
+  const games = state.games.filter(game => game.status === 'completed')
+    .sort((a,b) => new Date(b.ended_at) - new Date(a.ended_at));
+  const stats = completedPlayerStats(games).get(account.id);
+  if (!stats) return '<section class="panel"><h2>Player stats</h2><p>No completed games yet.</p></section>';
+  const metrics = [
+    ['Games',stats.games],['Wins',stats.wins],['Win rate',Math.round(100*stats.wins/stats.games)+'%'],
+    ['Rounds',stats.rounds],['Total points',stats.points],['Blitzes',stats.blitzes],
+    ['Average per game',(stats.points/stats.games).toFixed(1)],['Average per round',(stats.points/stats.rounds).toFixed(1)],
+    ['Best game',stats.bestGame],['Best round',stats.bestRound],
+  ];
+  return `<section class="panel"><h2>Player stats</h2><dl class="player-stats">
+    ${metrics.map(([label,value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}
+    </dl><h3>Recent games</h3><table class="recent-games">
+    <thead><tr><th>Date</th><th>Result</th><th>Points</th><th>Blitzes</th></tr></thead>
+    <tbody>${stats.recent.map(game => `<tr><td>${dateFormat.format(new Date(game.ended))}</td>
+      <td>${game.won ? 'Win' : 'Loss'}</td><td>${game.points}</td><td>${game.blitzes}</td></tr>`).join('')}</tbody>
+    </table></section>`;
+}
+
 function profile() {
+  const mine = !selectedProfile || selectedProfile === state.me.id;
+  const account = mine ? state.me : state.players.find(player => player.id === selectedProfile && player.status === 'approved');
+  const back = profileFrom ? actionButton('Back to '+profileFrom,'back_from_profile') : '';
+  if (!account) return `<section class="panel"><p>This player profile is unavailable.</p>${back}</section>`;
+  const heading = `<section class="panel"><h2>${accountAvatar(account.name,account.photo)}${escape(account.name)}</h2>
+    <p>@${escape(account.username)}</p>${back}</section>`;
+  const stats = profileStats(account);
+  if (!mine) return heading + stats;
+  const others = state.players.filter(player => player.status === 'approved' && player.id !== account.id);
+  const directory = others.length ? `<section class="panel"><h2>Players</h2><ul class="player-directory">
+    ${others.map(player => `<li>${playerProfileLink(player.id,player.name,true)}</li>`).join('')}</ul></section>` : '';
+  return heading + stats + directory + editProfile();
+}
+
+function editProfile() {
   const photo = state.me.photo && /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(state.me.photo);
-  return `<section class="panel"><h2>Profile</h2><p>@${escape(state.me.username)}</p>
+  return `<section class="panel"><h2>Edit profile</h2>
     <div class="profile-photo">
       ${photo ? `<img src="data:image/jpeg;base64,${escape(state.me.photo)}" alt="Your profile photo" width="88" height="88">` : ''}
       <form data-action="photo"><p class="scoring-note">Signed-in players can see your photo in game results.</p><label>Profile photo<input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif"></label>
@@ -407,7 +469,7 @@ function profile() {
 function accounts() {
   const users = state.players;
   return `<section><h2>Player accounts</h2>${users.length ? '' : '<p>No player accounts to manage.</p>'}
-    <div class="grid">${users.map(p => `<article class="card"><h3>${accountAvatar(p.name,p.photo)}${escape(p.name)}</h3><p>@${escape(p.username)} · ${p.admin ? 'Site administrator' : escape(p.status)}</p>
+    <div class="grid">${users.map(p => `<article class="card"><h3>${playerProfileLink(p.id,p.name,true)}</h3><p>@${escape(p.username)} · ${p.admin ? 'Site administrator' : escape(p.status)}</p>
     ${p.admin ? '' : `<div class="actions">${p.status !== 'approved' ? actionButton('Approve','approve',`data-id="${p.id}" data-status="approved"`) : ''}
     ${p.status !== 'disabled' ? actionButton('Disable','approve',`data-id="${p.id}" data-status="disabled"`) : ''}
     ${p.status === 'approved' ? actionButton('Create recovery code','issue_code',`data-id="${p.id}"`) : ''}</div>`}</article>`).join('')}</div></section>`;
@@ -484,6 +546,24 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button[type=button][data-action]');
   if (!button || busy) return;
   const { action,id,status } = button.dataset;
+  if (action === 'view_profile') {
+    if (!state.players.some(player => player.id === id && player.status === 'approved')) return;
+    profileFrom = page;
+    selectedProfile = id;
+    page = 'Profile';
+    notice('');
+    render();
+    window.scrollTo(0,0);
+    return;
+  }
+  if (action === 'back_from_profile') {
+    page = profileFrom;
+    selectedProfile = undefined;
+    profileFrom = undefined;
+    render();
+    window.scrollTo(0,0);
+    return;
+  }
   if (action === 'edit_photo') {
     const form = button.closest('form');
     const source = state.me.photo;
@@ -503,7 +583,11 @@ document.addEventListener('click', event => {
   }
   if (action === 'auth' || action === 'page') {
     if (action === 'auth') authPage = button.dataset.page;
-    else page = button.dataset.page;
+    else {
+      page = button.dataset.page;
+      selectedProfile = undefined;
+      profileFrom = undefined;
+    }
     notice('');
     render();
     return;
