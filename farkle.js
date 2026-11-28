@@ -167,6 +167,16 @@ function updateVirtualSelection(form) {
     subtotal+points < Number(form.dataset.minBank);
 }
 
+function lastFarkleTurn(board) {
+  const turn = board.turns.at(-1);
+  if (!turn) return '';
+  const name = escape(board.players[turn.player].name);
+  const result = turn.farkle
+    ? `Farkled${turn.rolls.some(roll => roll.hot) ? ' after hot dice' : ''} · ${turn.forfeited.toLocaleString()} forfeited`
+    : `banked ${turn.banked.toLocaleString()} points`;
+  return `<p class="farkle-last-turn"><strong>Last turn</strong> · ${name} ${result}</p>`;
+}
+
 function farklePlay() {
   const games = state.farkle_games;
   const completed = games.find(game => game.status === 'completed' && game.id === sessionStorage.getItem(farkleViewedKey));
@@ -193,6 +203,7 @@ function farklePlay() {
   return `<section class="farkle-play">
     ${farkleStandings(game)}
     <div class="farkle-turn-area">
+    ${lastFarkleTurn(game.board)}
     <div class="farkle-turn">${accountAvatar(player.name,photo)}<div class="farkle-turn-info">
       <h2>${escape(player.name)} is up</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
       ${phase === 'normal' ? '' : `<p>${phase === 'tie' ? 'Tiebreak' : 'Final round'} · ${queue.length} ${queue.length === 1 ? 'turn' : 'turns'} left</p>`}
