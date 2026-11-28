@@ -781,7 +781,6 @@ content.addEventListener('submit', event => {
     data.game = form.dataset.game;
     data.version = form.dataset.version;
     data.hot = values.has('hot');
-    if (action === 'farkle_bust' && data.points && !confirm('Record a Farkle and discard the unsaved points in this field?')) return;
   }
   if (action === 'start') {
     data.players = values.getAll('players').map(id => ({id}));
