@@ -17,13 +17,17 @@ let busy = false;
 let pendingRead;
 let displayed;
 const drafts = new Map();
+const viewedGameKey = 'catio-blitz-viewed-game';
+const deckColors = {red:'Red',blue:'Blue',green:'Green',yellow:'Yellow'};
+const deckSymbols = {pump:'Pump',plow:'Plow',pail:'Pail',carriage:'Carriage'};
+
 
 async function rpc(action, data = {}) {
-  const endpoint = {finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game'}[action] ?? 'catio_v2';
+  const endpoint = {finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action:action === 'delete_game' ? undefined : action, data, session_token:token }),
+    body: JSON.stringify({ action:['delete_game','deck'].includes(action) ? undefined : action, data, session_token:token }),
     signal: AbortSignal.timeout(12000),
     cache: 'no-store',
   });
@@ -39,6 +43,7 @@ function clearSession() {
   state = undefined;
   displayed = undefined;
   sessionStorage.removeItem(storageKey);
+  sessionStorage.removeItem(viewedGameKey);
   drafts.clear();
   byId('sync').textContent = '';
   authPage = 'login';
@@ -52,9 +57,15 @@ async function sync(force = false) {
   try {
     const next = await pendingRead;
     if (session !== token) return;
+    const tracked = next.games.find(game => game.id === sessionStorage.getItem(viewedGameKey));
+    if (tracked?.status !== 'completed') {
+      const active = next.games.find(game => game.status === 'active');
+      if (active) sessionStorage.setItem(viewedGameKey,active.id);
+      else sessionStorage.removeItem(viewedGameKey);
+    }
     state = next;
     byId('sync').textContent = 'Synced';
-    if (force || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus'))) {
+    if (force || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus, select:focus'))) {
       if (force || JSON.stringify(next) !== displayed) render();
     }
   } catch (error) {
@@ -135,7 +146,7 @@ function standings(game, last, final = false) {
       const tied = last?.leaders.length > 1;
       const label = final ? (tied ? 'Co-winner' : 'Winner') : (tied ? 'Tied lead' : 'Leader');
       return `<li class="${leading ? 'standing leading' : 'standing'}">
-        <div class="standing-name">${escape(player.display_name)}${leading ? ` <span class="lead-label">${label}</span>` : ''}</div>
+        <div class="standing-name">${escape(player.display_name)}${leading ? ` <span class="lead-label">${label}</span>` : ''} ${deckMarker(player)}</div>
         <strong class="standing-total">${last?.totals.get(player.id) ?? 0}</strong>
         <span class="blitz-count">${blitzCount(last?.blitzes.get(player.id) ?? 0)}</span>
         ${last ? `<span class="round-delta">${signed(last.points.get(player.id) ?? 0)} last round</span>` : ''}
@@ -153,7 +164,36 @@ function rounds(game, results = roundStandings(game)) {
     </div>`).join('')}</details>`;
 }
 
+function deckMarker(player) {
+  const color = deckColors[player.deck_color];
+  const symbol = deckSymbols[player.deck_symbol];
+  if (!color && !symbol) return '';
+  return `<span class="deck-marker" data-color="${color ? player.deck_color : ''}">${[color,symbol].filter(Boolean).join(' ')}</span>`;
+}
+
+function deckOptions(game, host) {
+  const editable = game.participants.filter(player => host || player.player_id === state.me.id);
+  if (!editable.length) return '';
+  const select = (label, name, options, current) => `<label>${label}<select name="${name}">
+    <option value="">None</option>
+    ${Object.entries(options).map(([value,text]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${text}</option>`).join('')}
+    </select></label>`;
+  return `<details class="deck-options"><summary>Deck markers</summary><div class="grid">${editable.map(player => `
+    <form class="card" data-action="deck" data-game="${game.id}" data-player="${player.id}">
+      <h3>${escape(player.display_name)}</h3>
+      ${select('Color','color',deckColors,player.deck_color)}
+      ${select('Symbol','symbol',deckSymbols,player.deck_symbol)}
+      <button>Save deck marker</button><span role="alert"></span>
+    </form>`).join('')}</div></details>`;
+}
+
 function play() {
+  const finished = state.games.find(game => game.id === sessionStorage.getItem(viewedGameKey) && game.status === 'completed');
+  if (finished) {
+    const results = roundStandings(finished);
+    return `<section><h2>Game complete</h2>${standings(finished,results.at(-1),true)}${rounds(finished,results)}
+      ${actionButton('Done','dismiss_result')}</section>`;
+  }
   const game = state.games.find(game => game.status === 'active');
   if (!game) {
     const choices = state.players.filter(p => p.status === 'approved').map(p =>
@@ -176,7 +216,7 @@ function play() {
     const score = round.scores.find(score => score.participant_id === player.id);
     const id = `${game.id}/${round.number}/${player.id}`;
     const draft = drafts.get(id);
-    return `<article class="card score-card"><div class="score-player"><h3>${escape(player.display_name)}${player.player_id ? '' : ' <span class="pill">Guest</span>'}</h3>
+    return `<article class="card score-card"><div class="score-player"><h3>${escape(player.display_name)}${player.player_id ? '' : ' <span class="pill">Guest</span>'} ${deckMarker(player)}</h3>
       <p class="muted">${score ? `Round score submitted · ${signed(score.points)} points${score.remaining === 0 ? ' · Blitz' : ''}` : 'Waiting for score'}</p>
       <p class="mobile-player-total">${last?.totals.get(player.id) ?? 0} pts · ${blitzCount(last?.blitzes.get(player.id) ?? 0)}</p></div>
       ${host || player.player_id === state.me.id ? `<form data-action="score" data-draft="${id}" data-game="${game.id}" data-round="${round.number}" data-player="${player.id}">
@@ -191,6 +231,7 @@ function play() {
     ${standings(game, last)}
     ${ready ? '<p>Exactly one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
     <div class="grid score-grid">${cards}</div>${rounds(game, results)}
+    ${deckOptions(game,host)}
     ${host && round.number > 1 && !round.scores.length ? actionButton('Reopen previous round','reopen',`data-id="${game.id}"`) : ''}
     ${game.host_id === state.me.id ? `<details class="game-controls"><summary>End game</summary>
       <div class="game-end-options"><div>
@@ -307,7 +348,7 @@ async function mutate(action, data, form) {
       if (action === 'reopen') page = 'Play';
       await sync(true);
       if (byId('sync').textContent === 'Synced') {
-        const message = {finish:'Game finished. Final results are in History.',cancel:'Game cancelled.',delete_game:'Game deleted from History and the leaderboard.'}[action];
+        const message = {deck:'Deck marker saved.',finish:'Game finished.',cancel:'Game cancelled.',delete_game:'Game deleted from History and the leaderboard.'}[action];
         notice(message ?? (result.round_finalized ? 'Score saved. Round complete.' : 'Saved.'));
       }
     }
@@ -330,6 +371,14 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button[type=button][data-action]');
   if (!button || busy) return;
   const { action,id,status } = button.dataset;
+  if (action === 'dismiss_result') {
+    const active = state.games.find(game => game.status === 'active');
+    if (active) sessionStorage.setItem(viewedGameKey,active.id);
+    else sessionStorage.removeItem(viewedGameKey);
+    notice('');
+    render();
+    return;
+  }
   if (action === 'auth' || action === 'page') {
     if (action === 'auth') authPage = button.dataset.page;
     else page = button.dataset.page;
@@ -363,7 +412,8 @@ content.addEventListener('submit', event => {
     const {game,round,player} = form.dataset;
     Object.assign(data,{game,round,player});
   }
-  if (action === 'cancel') data.game = form.dataset.game;
+  if (action === 'cancel' || action === 'deck') data.game = form.dataset.game;
+  if (action === 'deck') data.player = form.dataset.player;
   mutate(action,data,form);
 });
 render();

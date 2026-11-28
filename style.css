@@ -87,3 +87,12 @@ select{min-height:44px;max-width:100%;padding:8px;border:1px solid #b9af9d;borde
 select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .scoring-note{margin:0;color:#66563c;font-size:14px}
 @media(max-width:600px){.desktop-scoring-note{display:none}}
+.deck-marker{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:650}
+.deck-marker::before{content:"";width:.7em;height:.7em;border-radius:50%;background:currentColor;border:1px solid currentColor}
+.deck-marker[data-color=red]::before{background:#b94e3d}
+.deck-marker[data-color=blue]::before{background:#4074b5}
+.deck-marker[data-color=green]::before{background:#578145}
+.deck-marker[data-color=yellow]::before{background:#e9bd49}
+.deck-options form h3{margin:0}
+.deck-options form [role=alert]:empty{display:none}
+@media(max-width:600px){.score-card .deck-marker{font-size:10px}}
