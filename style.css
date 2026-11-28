@@ -160,3 +160,10 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .farkle-bust{margin:10px 0;padding:12px;border:2px solid var(--rust);border-radius:12px;background:#f4e5d1}
 .farkle-bust h3,.farkle-bust p{margin:0 0 6px}
 .farkle-bust .virtual-dice{margin:8px 0}
+.farkle-play>.standings{margin:0 0 12px}
+.farkle-turn-area{display:grid;gap:8px}
+.farkle-turn{display:flex;align-items:center;gap:10px}
+.farkle-turn .account-avatar{width:54px;height:54px;flex:none;margin:0;border:2px solid #e9c773;font-size:18px}
+.farkle-turn-info{min-width:0;overflow-wrap:anywhere}
+.farkle-turn-info h2{font-size:clamp(20px,5vw,27px)}
+.farkle-turn-info strong{font-size:20px}

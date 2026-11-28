@@ -171,6 +171,7 @@ function farklePlay() {
   if (!game) return farkleNewGame();
   const {players,current,queue,phase,rolls} = game.board;
   const player = players[current];
+  const photo = state.players.find(account => account.id === player.account_id)?.photo;
   const next = phase === 'normal' ? players[(current+1)%players.length] : players[queue[1]];
   const host = game.host_id === state.me.id || state.me.admin;
   const canScore = host || player.account_id === state.me.id;
@@ -186,12 +187,14 @@ function farklePlay() {
       : '<p>Waiting for the active player or host to continue.</p>'}
   </div>` : '';
   return `<section class="farkle-play">
-    <div class="farkle-turn"><h2>${escape(player.name)} is up</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
+    ${farkleStandings(game)}
+    <div class="farkle-turn-area">
+    <div class="farkle-turn">${accountAvatar(player.name,photo)}<div class="farkle-turn-info">
+      <h2>${escape(player.name)} is up</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
       ${phase === 'normal' ? '' : `<p>${phase === 'tie' ? 'Tiebreak' : 'Final round'} · ${queue.length} ${queue.length === 1 ? 'turn' : 'turns'} left</p>`}
       <strong>${subtotal.toLocaleString()} ${pendingBust ? 'forfeited' : 'at risk'}</strong>${!pendingBust && rolls.at(-1)?.hot ? ' <span class="lead-label">Hot dice · roll all six</span>' : ''}
-    </div>
+    </div></div>
     ${bustPanel}
-    ${farkleStandings(game)}
     ${pendingBust ? '' : virtual ? virtualDiceEntry(game,canScore,subtotal) : canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
       ${field('Points from this roll','points','number',`min="50" max="10000" step="50" inputmode="numeric" value="${escape(drafts.get('farkle/'+game.id+'/'+game.version)?.points)}"`)}
       <details class="special-rolls"><summary>Special rolls</summary><div class="actions">
@@ -203,6 +206,7 @@ function farklePlay() {
         <button name="choice" value="farkle_bust" formnovalidate>Farkle</button></div>
       <p role="alert"></p>
     </form>` : `<p>Waiting for ${escape(player.name)} to record the roll.</p>`}
+    </div>
     ${rolls.length ? `<p>Current rolls · ${rolls.map(roll => roll.points.toLocaleString()+(roll.hot ? ' (hot dice)' : '')).join(' · ')}</p>` : ''}
     ${farkleTurnHistory(game)}
     ${host ? `<div class="actions">${game.can_undo ? farkleControl('Undo last action','farkle_undo',game) : ''}${farkleControl('Cancel game','farkle_cancel',game)}</div>` : ''}
