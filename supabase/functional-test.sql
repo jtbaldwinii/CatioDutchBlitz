@@ -29,7 +29,7 @@ begin
     returning id into admin_id;
   admin_token := public.catio_v2('login',jsonb_build_object('username',sample_user||'a','password','fixture-admin-phrase'))->>'token';
   assert admin_token is not null;
-  invite := public.catio_v2('issue_invite','{}',admin_token)->>'code';
+  invite := public.catio_v2('issue_invite','{"password":"fixture-admin-phrase"}',admin_token)->>'code';
   assert public.catio_v2('register',jsonb_build_object('invite',invite,'username',sample_user,'name','Fixture Player','password','fixture-player-phrase'))->>'status'='approved';
   select id into player_id from blitz_v2.players where username=sample_user;
   player_token := public.catio_v2('login',jsonb_build_object('username',sample_user,'password','fixture-player-phrase'))->>'token';
@@ -63,7 +63,7 @@ begin
   perform public.catio_v2('reopen',jsonb_build_object('game',game_id),admin_token);
   assert public.catio_v2('score',jsonb_build_object('game',game_id,'round',1,'player',participant_id,'played',7,'remaining',0),admin_token)->>'round_finalized'='true';
   assert public.catio_v2('state','{}',player_token)->'games'->0->>'current_round'='2';
-  code := public.catio_v2('issue_code',jsonb_build_object('id',player_id),admin_token)->>'code';
+  code := public.catio_v2('issue_code',jsonb_build_object('id',player_id,'password','fixture-admin-phrase'),admin_token)->>'code';
   perform public.catio_v2('recover',jsonb_build_object('username',sample_user,'code',code,'password','fixture-recovered-phrase'));
   begin
     perform public.catio_v2('recover',jsonb_build_object('username',sample_user,'code',code,'password','fixture-recovered-phrase'));
@@ -81,7 +81,7 @@ begin
   assert recovered_token is not null;
   perform public.catio_v2('password','{"old":"fixture-recovered-phrase","password":"fixture-updated-phrase"}',recovered_token);
   assert public.catio_v2('login',jsonb_build_object('username',sample_user,'password','fixture-updated-phrase'))->>'token' is not null;
-  perform public.catio_v2('approve',jsonb_build_object('id',player_id,'status','disabled'),admin_token);
+  perform public.catio_v2('approve',jsonb_build_object('id',player_id,'status','disabled','password','fixture-admin-phrase'),admin_token);
   assert public.catio_v2('login',jsonb_build_object('username',sample_user,'password','fixture-updated-phrase'))->>'error'='Account not approved';
 end $$;
 select 'Functional and authorization assertions passed' as result;

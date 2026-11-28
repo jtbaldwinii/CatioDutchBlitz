@@ -6,6 +6,15 @@ const storageKey = 'catio-blitz-v2-session';
 const byId = id => document.getElementById(id);
 const content = byId('content');
 const nav = byId('nav');
+const passphraseDialog = byId('confirm-passphrase');
+const passphraseForm = byId('confirm-passphrase-form');
+const protectedActions = {
+  approve:'Change this player’s account status',
+  issue_invite:'Create a registration invitation',
+  issue_code:'Create a passphrase recovery code',
+  delete_game:'Permanently delete this game and remove its results from the leaderboard',
+};
+let pendingConfirmation;
 const notice = message => { byId('notice').textContent = message; };
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
@@ -55,6 +64,7 @@ async function rpc(action, data = {}) {
 }
 
 function clearSession() {
+  if (passphraseDialog.open) passphraseDialog.close();
   token = null;
   state = undefined;
   displayed = undefined;
@@ -506,6 +516,7 @@ async function mutate(action, data, form) {
     if (pendingRead) await pendingRead.catch(() => {});
     if (action === 'photo') data = {photo:form ? saveProfileCrop(form) : null};
     const result = await rpc(action,data);
+    if (form === passphraseForm) passphraseDialog.close();
     if (action === 'login') {
       token = result.token;
       sessionStorage.setItem(storageKey,token);
@@ -533,9 +544,9 @@ async function mutate(action, data, form) {
     }
   } catch (error) {
     if (error.message === 'Sign in required') clearSession();
-    if (formError?.isConnected) {
+    if (formError?.isConnected && (form !== passphraseForm || passphraseDialog.open)) {
       formError.textContent = error.message;
-      if (action === 'cancel') {
+      if (action === 'cancel' || form === passphraseForm) {
         form.elements.password.value = '';
         form.elements.password.focus();
       }
@@ -598,8 +609,16 @@ document.addEventListener('click', event => {
   }
   if (action === 'reopen' && !confirm('Reopen this round for score corrections?')) return;
   if (action === 'finish' && !confirm('Finish now using completed rounds? Any scores in the current round will be discarded.')) return;
-  if (action === 'delete_game' && !confirm('Permanently delete this game and remove its results from the leaderboard?')) return;
-  mutate(action,{id,status,game:id});
+  const data = {id,status,game:id};
+  if (Object.hasOwn(protectedActions,action)) {
+    pendingConfirmation = {action,data};
+    byId('confirm-passphrase-action').textContent = protectedActions[action] + '.';
+    passphraseForm.reset();
+    passphraseForm.querySelector('[role=alert]').textContent = '';
+    passphraseDialog.showModal();
+    return;
+  }
+  mutate(action,data);
 });
 async function openPhotoEditor(form, load) {
   content.dataset.editing = 'true';
@@ -628,6 +647,26 @@ async function openPhotoEditor(form, load) {
     if (photoEdits.get(form) === edit) error.textContent = problem.message;
   }
 }
+
+passphraseForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (busy || !pendingConfirmation) return;
+  const {action,data} = pendingConfirmation;
+  const password = passphraseForm.elements.password.value;
+  passphraseForm.elements.password.value = '';
+  mutate(action,{...data,password},passphraseForm);
+});
+byId('cancel-passphrase').addEventListener('click',() => {
+  if (!busy) passphraseDialog.close();
+});
+passphraseDialog.addEventListener('cancel',event => {
+  if (busy) event.preventDefault();
+});
+passphraseDialog.addEventListener('close',() => {
+  if (passphraseDialog.open) return;
+  pendingConfirmation = undefined;
+  passphraseForm.reset();
+});
 
 content.addEventListener('change', event => {
   const input = event.target;

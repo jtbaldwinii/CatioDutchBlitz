@@ -6,8 +6,8 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src data:; script-src 'self'; connect-src https://jemiaglhjwyagfzmirdb.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Dutch Blitz · Catio Resort</title>
-<link rel="stylesheet" href="style.css?v=16">
-<script src="blitz.js?v=19" defer></script>
+<link rel="stylesheet" href="style.css?v=20">
+<script src="blitz.js?v=20" defer></script>
 </head>
 <body>
 <main>
@@ -18,6 +18,15 @@
 <nav id="nav" class="toolbar" aria-label="App"></nav>
 <p id="notice" role="status"></p>
 <div id="content"></div>
+<dialog id="confirm-passphrase" aria-labelledby="confirm-passphrase-title">
+  <form id="confirm-passphrase-form">
+    <h2 id="confirm-passphrase-title">Confirm with your passphrase</h2>
+    <p id="confirm-passphrase-action"></p>
+    <label>Passphrase<input name="password" type="password" autocomplete="current-password" required autofocus></label>
+    <p role="alert"></p>
+    <div class="actions"><button class="primary" type="submit">Confirm</button><button class="secondary" type="button" id="cancel-passphrase">Cancel</button></div>
+  </form>
+</dialog>
 </main>
 </body>
 </html>

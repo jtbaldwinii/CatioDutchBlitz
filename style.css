@@ -125,3 +125,8 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .player-stats dt{font-size:13px;color:#66563c}
 .player-stats dd{margin:0;color:var(--teal);font-size:23px;font-weight:750;font-variant-numeric:tabular-nums}
 .recent-games td,.recent-games th{padding-inline:3px}
+#confirm-passphrase{width:min(420px,calc(100% - 24px));padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--cream);color:var(--ink)}
+#confirm-passphrase::backdrop{background:#302c2577}
+#confirm-passphrase h2,#confirm-passphrase p{margin:0}
+#confirm-passphrase [role=alert]{color:#9d3e27}
+#confirm-passphrase [role=alert]:empty{display:none}
