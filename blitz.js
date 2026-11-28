@@ -347,6 +347,10 @@ async function loadProfilePhoto(file) {
     reader.onerror = () => reject(Error('Could not read that photo.'));
     reader.readAsDataURL(file);
   });
+  return decodeProfilePhoto(source);
+}
+
+async function decodeProfilePhoto(source) {
   const image = new Image();
   image.src = source;
   try { await image.decode(); }
@@ -385,13 +389,13 @@ function profile() {
   return `<section class="panel"><h2>Profile</h2><p>@${escape(state.me.username)}</p>
     <div class="profile-photo">
       ${photo ? `<img src="data:image/jpeg;base64,${escape(state.me.photo)}" alt="Your profile photo" width="88" height="88">` : ''}
-      <form data-action="photo"><p class="scoring-note">Signed-in players can see your photo in game results.</p><label>Profile photo<input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif" required></label>
+      <form data-action="photo"><p class="scoring-note">Signed-in players can see your photo in game results.</p><label>Profile photo<input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif"></label>
         <div class="photo-crop" hidden>
           <canvas width="128" height="128" tabindex="0" role="img" aria-label="Profile photo crop preview" aria-describedby="photo-position-help"></canvas>
           <p id="photo-position-help" class="scoring-note">Drag the photo or use the arrow keys to position it.</p>
           <label>Zoom <input type="range" name="zoom" min="1" max="3" step="0.05" value="1"></label>
         </div>
-        <div class="actions"><button disabled>Save photo</button>${photo ? actionButton('Remove photo','photo') : ''}</div><span role="alert"></span>
+        <div class="actions"><button disabled>Save photo</button>${photo ? actionButton('Edit current photo','edit_photo') + actionButton('Remove photo','photo') : ''}</div><span role="alert"></span>
       </form>
     </div>
     <form data-action="profile">
@@ -480,6 +484,15 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button[type=button][data-action]');
   if (!button || busy) return;
   const { action,id,status } = button.dataset;
+  if (action === 'edit_photo') {
+    const form = button.closest('form');
+    const source = state.me.photo;
+    if (form && source) {
+      form.elements.file.value = '';
+      openPhotoEditor(form,() => decodeProfilePhoto('data:image/jpeg;base64,' + source));
+    }
+    return;
+  }
   if (action === 'dismiss_result') {
     const active = state.games.find(game => game.status === 'active');
     if (active) sessionStorage.setItem(viewedGameKey,active.id);
@@ -500,10 +513,7 @@ document.addEventListener('click', event => {
   if (action === 'delete_game' && !confirm('Permanently delete this game and remove its results from the leaderboard?')) return;
   mutate(action,{id,status,game:id});
 });
-content.addEventListener('change', async event => {
-  const input = event.target;
-  const form = input.closest('form[data-action="photo"]');
-  if (!form || input.name !== 'file') return;
+async function openPhotoEditor(form, load) {
   content.dataset.editing = 'true';
 
   const edit = {zoom:1};
@@ -516,10 +526,10 @@ content.addEventListener('change', async event => {
   save.disabled = true;
   error.textContent = '';
   zoom.value = '1';
-  if (!input.files.length) return;
+  if (!load) return;
 
   try {
-    edit.image = await loadProfilePhoto(input.files[0]);
+    edit.image = await load();
     if (!form.isConnected || photoEdits.get(form) !== edit) return;
     edit.x = edit.image.naturalWidth/2;
     edit.y = edit.image.naturalHeight/2;
@@ -529,6 +539,14 @@ content.addEventListener('change', async event => {
   } catch (problem) {
     if (photoEdits.get(form) === edit) error.textContent = problem.message;
   }
+}
+
+content.addEventListener('change', event => {
+  const input = event.target;
+  const form = input.closest('form[data-action="photo"]');
+  if (!form || input.name !== 'file') return;
+  const file = input.files[0];
+  openPhotoEditor(form,file ? () => loadProfilePhoto(file) : null);
 });
 
 content.addEventListener('input', event => {
