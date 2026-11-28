@@ -87,6 +87,7 @@ function farkleResult(game, current = false) {
     ${gameTiming(game)}${farkleStandings(game)}${farkleTurnHistory(game)}
     <div class="actions">${resultShareButton('farkle',game.id)}
       ${current ? actionButton('Done','dismiss_farkle') : ''}
+      ${host && !current ? farkleControl('Delete game','farkle_delete',game) : ''}
       ${host && game.can_undo && !state.farkle_games.some(g => g.status === 'active') ? farkleControl('Undo final action','farkle_undo',game) : ''}
     </div></section>`;
 }

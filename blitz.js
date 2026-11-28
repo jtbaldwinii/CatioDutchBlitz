@@ -10,6 +10,7 @@ const passphraseDialog = byId('confirm-passphrase');
 const passphraseForm = byId('confirm-passphrase-form');
 const protectedActions = {
   farkle_cancel:'Cancel this Farkle game',
+  farkle_delete:'Remove this completed Farkle game from History and the leaderboards',
   approve:'Change this player’s account status',
   issue_invite:'Create a registration invitation',
   issue_code:'Create a passphrase recovery code',
@@ -599,7 +600,7 @@ async function mutate(action, data, form) {
       if (action === 'reopen') page = 'Play';
       await sync(true);
       if (byId('sync').textContent === 'Synced') {
-        const message = {photo:data.photo ? 'Profile photo saved.' : 'Profile photo removed.',deck:'Deck marker saved.',finish:'Game finished.',cancel:'Game cancelled.',delete_game:'Game deleted from History and the leaderboard.'}[action];
+        const message = {photo:data.photo ? 'Profile photo saved.' : 'Profile photo removed.',deck:'Deck marker saved.',finish:'Game finished.',cancel:'Game cancelled.',delete_game:'Game deleted from History and the leaderboard.',farkle_delete:'Game deleted from History and the leaderboard.'}[action];
         notice(message ?? (result.round_finalized ? 'Score saved. Round complete.' : 'Saved.'));
       }
     }
