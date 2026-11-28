@@ -26,6 +26,7 @@ function farkleNewGame() {
         <label class="farkle-guest">Guest name<input name="guest${index}" maxlength="40"></label>
       </div>`).join('')}
     </fieldset>
+    <label>Dice<select name="mode"><option value="physical">Physical dice</option><option value="virtual">Virtual dice</option></select></label>
     <p>500 to get on the board. Final turns begin at 10,000.</p>
     <button class="primary">Start Farkle</button><p role="alert"></p>
   </form></section>`;
@@ -68,7 +69,7 @@ function farkleTurnHistory(game) {
       <h4>Turn ${game.board.turns.length-index} · ${escape(game.board.players[turn.player].name)}</h4>
       <p>${turn.farkle ? `Farkle${turn.rolls.some(roll => roll.hot) ? ' after hot dice' : ''} · ${turn.forfeited.toLocaleString()} forfeited · 0 banked`
         : `${turn.banked.toLocaleString()} banked`}</p>
-      <ol>${turn.rolls.map(roll => `<li>${roll.farkle ? 'Farkle' : roll.points.toLocaleString()+(roll.hot ? ' · Hot dice' : '')}</li>`).join('')}</ol>
+      <ol>${turn.rolls.map(roll => `<li>${roll.farkle ? 'Farkle' : roll.points.toLocaleString()+(roll.hot ? ' · Hot dice' : '')}${roll.faces ? ` · Rolled ${roll.faces.join(', ')}${roll.kept ? ` · Kept ${roll.kept.map(index => roll.faces[index]).join(', ')}` : ''}` : ''}</li>`).join('')}</ol>
     </div>`).join('')}</details>`;
 }
 
@@ -78,12 +79,74 @@ function farkleResult(game, current = false) {
     ${gameTiming(game)}${farkleStandings(game)}${farkleTurnHistory(game)}
     <div class="actions">${resultShareButton('farkle',game.id)}
       ${current ? actionButton('Done','dismiss_farkle') : ''}
-      ${host && !state.farkle_games.some(g => g.status === 'active') ? farkleControl('Undo final action','farkle_undo',game) : ''}
+      ${host && game.can_undo && !state.farkle_games.some(g => g.status === 'active') ? farkleControl('Undo final action','farkle_undo',game) : ''}
     </div></section>`;
 }
 
 function farkleControl(label, action, game) {
   return actionButton(label,action,`data-id="${escape(game.id)}" data-version="${game.version}"`);
+}
+
+const dieFaces = '⚀⚁⚂⚃⚄⚅';
+
+function virtualDicePoints(dice) {
+  if (!dice.length) return null;
+  const counts = Array(6).fill(0);
+  for (const die of dice) counts[die-1]++;
+  let special = 0;
+  if (dice.length === 6) {
+    if (counts.filter(count => count === 3).length === 2) special = 2500;
+    else if (counts.every(count => count === 1) || counts.filter(count => count === 2).length === 3 ||
+      (counts.includes(4) && counts.includes(2))) special = 1500;
+  }
+  let total = 0;
+  for (const [index,count] of counts.entries()) {
+    if (!count) continue;
+    const face = index+1;
+    const single = face === 1 ? 100 : face === 5 ? 50 : 0;
+    if (!single && count < 3) return special || null;
+    const group = [0,0,0,face*200,1000,2000,3000];
+    total += count < 3 ? count*single : group[count];
+  }
+  return Math.max(total,special);
+}
+
+function virtualDiceEntry(game, canScore, subtotal) {
+  const {dice,players,current} = game.board;
+  const draft = `virtual/${game.id}/${game.version}`;
+  if (!dice && !canScore) return '<p>Waiting for the first virtual roll.</p>';
+  const selected = drafts.get(draft) ?? [];
+  const diceView = (dice ?? []).map((face,index) => {
+    const spot = `<span class="virtual-die" aria-hidden="true">${dieFaces[face-1]}</span>`;
+    return canScore ? `<label class="virtual-die-choice">
+      <input type="checkbox" name="kept" value="${index}" data-face="${face}" ${selected.includes(String(index)) ? 'checked' : ''}
+        aria-label="Die ${index+1}, ${face}"><span class="virtual-die">${dieFaces[face-1]}</span></label>` : spot;
+  }).join('');
+  if (!canScore) return `<div class="virtual-dice">${diceView}</div><p>Waiting for the active player to choose dice.</p>`;
+  const points = virtualDicePoints(selected.map(index => dice?.[Number(index)]));
+  const needed = players[current].opened ? 0 : 500;
+  return `<form class="farkle-entry virtual-entry" data-action="farkle_virtual_turn"
+    data-game="${escape(game.id)}" data-version="${game.version}" data-draft="${escape(draft)}" data-subtotal="${subtotal}" data-min-bank="${needed}">
+    ${dice ? `<fieldset><legend>Choose scoring dice to keep</legend><div class="virtual-dice">${diceView}</div></fieldset>
+      <p class="virtual-points" role="status">${points ? `${points.toLocaleString()} selected` : 'Select scoring dice'}${points && selected.length===dice.length ? ' · Hot dice' : ''}</p>
+      <div class="actions"><button class="primary" name="choice" value="farkle_virtual_continue" ${points ? '' : 'disabled'}>Roll again</button>
+        <button name="choice" value="farkle_virtual_bank" ${points && subtotal+points>=needed ? '' : 'disabled'}>Bank</button></div>`
+      : '<button class="primary" name="choice" value="farkle_virtual_roll">Roll six dice</button>'}
+    <p role="alert"></p>
+  </form>`;
+}
+
+function updateVirtualSelection(form) {
+  const selection = [...form.querySelectorAll('input[name=kept]:checked')];
+  drafts.set(form.dataset.draft,selection.map(input => input.value));
+  const points = virtualDicePoints(selection.map(input => Number(input.dataset.face)));
+  const count = form.querySelectorAll('input[name=kept]').length;
+  form.querySelector('.virtual-points').textContent = points
+    ? `${points.toLocaleString()} selected${selection.length===count ? ' · Hot dice' : ''}`
+    : selection.length ? 'Every selected die must score' : 'Select scoring dice';
+  form.querySelector('[value=farkle_virtual_continue]').disabled = !points;
+  form.querySelector('[value=farkle_virtual_bank]').disabled = !points ||
+    Number(form.dataset.subtotal)+points < Number(form.dataset.minBank);
 }
 
 function farklePlay() {
@@ -98,13 +161,17 @@ function farklePlay() {
   const host = game.host_id === state.me.id || state.me.admin;
   const canScore = host || player.account_id === state.me.id;
   const subtotal = rolls.reduce((points,roll) => points+roll.points,0);
+  const virtual = game.board.mode === 'virtual';
+  const previous = game.board.turns.at(-1);
+  const virtualBust = virtual && previous?.farkle && !rolls.length && !game.board.dice;
   return `<section class="farkle-play">
     <div class="farkle-turn"><h2>${escape(player.name)} is up</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
       ${phase === 'normal' ? '' : `<p>${phase === 'tie' ? 'Tiebreak' : 'Final round'} · ${queue.length} ${queue.length === 1 ? 'turn' : 'turns'} left</p>`}
       <strong>${subtotal.toLocaleString()} at risk</strong>${rolls.at(-1)?.hot ? ' <span class="lead-label">Hot dice · roll all six</span>' : ''}
     </div>
     ${farkleStandings(game)}
-    ${canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
+    ${virtualBust ? `<p role="status">${escape(players[previous.player].name)} Farkled · ${previous.forfeited.toLocaleString()} forfeited</p>` : ''}
+    ${virtual ? virtualDiceEntry(game,canScore,subtotal) : canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
       ${field('Points from this roll','points','number',`min="50" max="10000" step="50" inputmode="numeric" value="${escape(drafts.get('farkle/'+game.id+'/'+game.version)?.points)}"`)}
       <details class="special-rolls"><summary>Special rolls</summary><div class="actions">
         ${specialRolls.map(([name,points]) => actionButton(`${name} · ${points.toLocaleString()}`,'farkle_preset',`data-points="${points}"`)).join('')}

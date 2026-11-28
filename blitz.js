@@ -714,6 +714,10 @@ content.addEventListener('input', event => {
       drawProfilePhoto(form.querySelector('canvas'),edit);
     }
   }
+  if (form.dataset.action === 'farkle_virtual_turn') {
+    updateVirtualSelection(form);
+    return;
+  }
   if (form.dataset.draft) {
     drafts.set(form.dataset.draft,Object.fromEntries(new FormData(form)));
     if (event.target.name === 'remaining') {
@@ -766,6 +770,11 @@ content.addEventListener('submit', event => {
     data.players = Array.from({length:8},(_,index) => data['seat'+index] === 'guest'
       ? {name:data['guest'+index]} : {id:data['seat'+index]}).filter(player => player.id || player.name !== undefined && player.name !== null);
     for (const key of Object.keys(data)) if (key.startsWith('seat') || key.startsWith('guest')) delete data[key];
+  }
+  if (action === 'farkle_virtual_turn') {
+    action = event.submitter?.value || '';
+    if (!['farkle_virtual_roll','farkle_virtual_continue','farkle_virtual_bank'].includes(action)) return;
+    Object.assign(data,{game:form.dataset.game,version:form.dataset.version,kept:values.getAll('kept')});
   }
   if (action === 'farkle_turn') {
     action = event.submitter?.value || 'farkle_roll';
