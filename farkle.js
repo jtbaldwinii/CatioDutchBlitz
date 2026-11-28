@@ -105,14 +105,28 @@ function virtualDicePoints(dice) {
     const face = index+1;
     const single = face === 1 ? 100 : face === 5 ? 50 : 0;
     if (!single && count < 3) return special || null;
-    const group = [0,0,0,face === 5 ? 500 : face*200,1000,2000,3000];
+    const group = [0,0,0,face === 1 ? 3*single : face*100,1000,2000,3000];
     total += count < 3 ? count*single : group[count];
   }
   return Math.max(total,special);
 }
 
+function heldVirtualDice(rolls) {
+  const held = [];
+  for (const roll of rolls) {
+    if (roll.hot) held.length = 0;
+    else if (roll.faces && roll.kept) {
+      for (const index of roll.kept) held.push(roll.faces[index]);
+    }
+  }
+  return held;
+}
+
 function virtualDiceEntry(game, canScore, subtotal) {
-  const {dice,players,current} = game.board;
+  const {dice,players,current,rolls} = game.board;
+  const held = heldVirtualDice(rolls);
+  const heldView = held.length ? `<div class="virtual-kept"><strong>Kept · locked</strong>
+    <div class="virtual-dice">${held.map(face => `<span class="virtual-die held-die" role="img" aria-label="Kept die, ${face}">${dieFaces[face-1]}</span>`).join('')}</div></div>` : '';
   const draft = `virtual/${game.id}/${game.version}`;
   if (!dice && !canScore) return '<p>Waiting for the first virtual roll.</p>';
   const selected = drafts.get(draft) ?? [];
@@ -122,10 +136,10 @@ function virtualDiceEntry(game, canScore, subtotal) {
       <input type="checkbox" name="kept" value="${index}" data-face="${face}" ${selected.includes(String(index)) ? 'checked' : ''}
         aria-label="Die ${index+1}, ${face}"><span class="virtual-die">${dieFaces[face-1]}</span></label>` : spot;
   }).join('');
-  if (!canScore) return `<div class="virtual-dice">${diceView}</div><p>Waiting for the active player to choose dice.</p>`;
+  if (!canScore) return `${heldView}<div class="virtual-dice">${diceView}</div><p>Waiting for the active player to choose dice.</p>`;
   const points = virtualDicePoints(selected.map(index => dice?.[Number(index)]));
   const needed = players[current].opened ? 0 : 500;
-  return `<form class="farkle-entry virtual-entry" data-action="farkle_virtual_turn"
+  return `${heldView}<form class="farkle-entry virtual-entry" data-action="farkle_virtual_turn"
     data-game="${escape(game.id)}" data-version="${game.version}" data-draft="${escape(draft)}" data-subtotal="${subtotal}" data-min-bank="${needed}">
     ${dice ? `<fieldset><legend>Choose scoring dice to keep</legend><div class="virtual-dice">${diceView}</div></fieldset>
       <p class="virtual-points" role="status">${points ? `${points.toLocaleString()} selected` : 'Select scoring dice'}${points && selected.length===dice.length ? ' · Hot dice' : ''}</p>
