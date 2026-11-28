@@ -259,12 +259,13 @@ function play() {
     const score = round.scores.find(score => score.participant_id === player.id);
     const id = `${game.id}/${round.number}/${player.id}`;
     const draft = drafts.get(id);
+    const remaining = draft?.remaining ?? score?.remaining;
     return `<article class="card score-card"><div class="score-player"><h3>${escape(player.display_name)}${player.player_id ? '' : ' <span class="pill">Guest</span>'} ${deckMarker(player)}</h3>
       <p class="muted">${score ? `Round score submitted · ${signed(score.points)} points${score.remaining === 0 ? ' · Blitz' : ''}` : 'Waiting for score'}</p>
       <p class="mobile-player-total">${last?.totals.get(player.id) ?? 0} pts · ${blitzCount(last?.blitzes.get(player.id) ?? 0)}</p></div>
       ${host || player.player_id === state.me.id ? `<form data-action="score" data-draft="${id}" data-game="${game.id}" data-round="${round.number}" data-player="${player.id}">
         <div class="cards">${field('Played','played','number',`required min="0" max="40" inputmode="numeric" value="${escape(draft?.played ?? score?.played)}"`)}
-        ${field('Blitz left','remaining','number',`required min="0" max="10" inputmode="numeric" value="${escape(draft?.remaining ?? score?.remaining)}"`)}</div>
+        ${field('Left','remaining','number',`required min="0" max="10" inputmode="numeric" aria-label="Cards left" value="${escape(remaining)}" ${remaining != null && remaining !== '' && Number(remaining) === 0 ? 'class="blitz-zero"' : ''}`)}</div>
         <button class="primary" aria-label="${score ? 'Update score' : 'Submit score'} for ${escape(player.display_name)}"><span class="score-full-label">${score ? 'Update score' : 'Submit score'}</span><span class="score-short-label">${score ? 'Update' : 'Submit'}</span></button><p class="score-error" role="alert"></p></form>` : ''}</article>`;
   }).join('');
   const ready = round.scores.length === game.participants.length;
@@ -471,7 +472,12 @@ content.addEventListener('input', event => {
   const form = event.target.closest('form');
   if (!form) return;
   if (!form.dataset.draft) content.dataset.editing = 'true';
-  if (form.dataset.draft) drafts.set(form.dataset.draft,Object.fromEntries(new FormData(form)));
+  if (form.dataset.draft) {
+    drafts.set(form.dataset.draft,Object.fromEntries(new FormData(form)));
+    if (event.target.name === 'remaining') {
+      event.target.classList.toggle('blitz-zero',event.target.valueAsNumber === 0);
+    }
+  }
 });
 content.addEventListener('submit', event => {
   event.preventDefault();

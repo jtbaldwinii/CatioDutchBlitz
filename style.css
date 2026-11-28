@@ -109,3 +109,4 @@ select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .profile-photo input{width:100%;padding:6px}
 .profile-photo [role=alert]:empty{display:none}
 @media(max-width:600px){.round-header .game-timing{grid-column:1/-1;font-size:11px}}
+.score-card input.blitz-zero{background:#f8e6ae;border-color:#947023;color:#473307;font-weight:750}
