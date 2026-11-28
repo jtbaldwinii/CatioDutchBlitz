@@ -36,11 +36,11 @@ const deckSymbols = {
 };
 
 async function rpc(action, data = {}) {
-  const endpoint = {start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
+  const endpoint = {state:'catio_state_with_profile',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action:['start','delete_game','deck'].includes(action) ? undefined : action, data, session_token:token }),
+    body: JSON.stringify({ action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : action, data:action === 'state' ? undefined : data, session_token:token }),
     signal: AbortSignal.timeout(12000),
     cache: 'no-store',
   });
@@ -211,11 +211,27 @@ function deckOptions(game, host) {
     </form>`).join('')}</div></details>`;
 }
 
+const dateFormat = new Intl.DateTimeFormat(undefined,{dateStyle:'medium'});
+const timeFormat = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const localDay = new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'numeric',day:'numeric'});
+
+function gameTiming(game) {
+  const start = new Date(game.started_at);
+  if (!Number.isFinite(start.getTime())) return '';
+  const end = new Date(game.ended_at);
+  return `<p class="game-timing">
+    <time datetime="${escape(game.started_at)}">${dateFormat.format(start)}</time>
+    <span>Started <time datetime="${escape(game.started_at)}">${timeFormat.format(start)}</time></span>
+    ${game.ended_at && Number.isFinite(end.getTime()) ? `<span>Ended <time datetime="${escape(game.ended_at)}">
+      ${localDay.format(start) !== localDay.format(end) ? dateFormat.format(end) + ', ' : ''}${timeFormat.format(end)}</time></span>` : ''}
+  </p>`;
+}
+
 function play() {
   const finished = state.games.find(game => game.id === sessionStorage.getItem(viewedGameKey) && game.status === 'completed');
   if (finished) {
     const results = roundStandings(finished);
-    return `<section><h2>Game complete</h2>${standings(finished,results.at(-1),true)}${rounds(finished,results)}
+    return `<section><h2>Game complete</h2>${gameTiming(finished)}${standings(finished,results.at(-1),true)}${rounds(finished,results)}
       ${actionButton('Done','dismiss_result')}</section>`;
   }
   const game = state.games.find(game => game.status === 'active');
@@ -254,7 +270,7 @@ function play() {
   const ready = round.scores.length === game.participants.length;
   return `<section class="active-game"><div class="round-header"><h2>Round ${round.number}</h2><p>${round.scores.length} of ${game.participants.length} scores submitted</p>
     <p class="mobile-round-summary">Target ${game.target}${game.blitz_penalty === 1 ? ' · −1 per card left' : ''}${last ? ` · ${leaderNames(last.leaders)} ${last.leaders.length > 1 ? 'tied' : 'leads'} at ${last.totals.get(last.leaders[0].id)}` : ''}</p>
-    ${game.blitz_penalty ? `<p class="scoring-note desktop-scoring-note">−${game.blitz_penalty} per card left in the Blitz pile · 0-point minimum</p>` : ''}</div>
+    ${game.blitz_penalty ? `<p class="scoring-note desktop-scoring-note">−${game.blitz_penalty} per card left in the Blitz pile · 0-point minimum</p>` : ''}${gameTiming(game)}</div>
     ${standings(game, last)}
     ${ready ? '<p>Exactly one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
     <div class="grid score-grid">${cards}</div>${rounds(game, results)}
@@ -284,9 +300,8 @@ function history(leaderboard) {
     const results = roundStandings(game);
     const last = results.at(-1);
     if (!leaderboard) {
-      const date = new Date(game.ended_at).toLocaleDateString(undefined,{dateStyle:'medium'});
       const admin = state.me.admin || game.host_id === state.me.id;
-      entries.push(`<article class="card history-game"><p class="muted">${date}</p>
+      entries.push(`<article class="card history-game">${gameTiming(game)}
         ${standings(game,last,true)}${rounds(game,results)}
         ${admin ? `<div class="actions">
           ${!active && last ? actionButton('Reopen final round','reopen',`data-id="${game.id}"`) : ''}
@@ -312,8 +327,41 @@ function history(leaderboard) {
     : '<p>No registered players have completed a game.</p>'}</section>`;
 }
 
+async function resizeProfilePhoto(file) {
+  if (!file?.size || file.size > 15 * 1024 * 1024 ||
+    !/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/i.test(file.type)) {
+    throw Error('Choose a supported image under 15 MB.');
+  }
+  const source = await new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(Error('Could not read that photo.'));
+    reader.readAsDataURL(file);
+  });
+  const image = new Image();
+  image.src = source;
+  try { await image.decode(); }
+  catch { throw Error('Could not open that photo. Try a JPEG or PNG.'); }
+  const size = Math.min(image.naturalWidth,image.naturalHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,128,128);
+  ctx.drawImage(image,(image.naturalWidth-size)/2,(image.naturalHeight-size)/2,size,size,0,0,128,128);
+  return canvas.toDataURL('image/jpeg',.8).split(',')[1];
+}
+
 function profile() {
-  return `<section class="panel"><h2>Profile</h2><p>@${escape(state.me.username)}</p><form data-action="profile">
+  const photo = state.me.photo && /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(state.me.photo);
+  return `<section class="panel"><h2>Profile</h2><p>@${escape(state.me.username)}</p>
+    <div class="profile-photo">
+      ${photo ? `<img src="data:image/jpeg;base64,${escape(state.me.photo)}" alt="Your profile photo" width="88" height="88">` : ''}
+      <form data-action="photo"><label>Profile photo<input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif" required></label>
+        <div class="actions"><button>Save photo</button>${photo ? actionButton('Remove photo','photo') : ''}</div><span role="alert"></span>
+      </form>
+    </div>
+    <form data-action="profile">
     ${contact(state.me)}<button>Save profile</button></form></section>
     <section class="panel"><h2>Change passphrase</h2><form data-action="password">
     ${password('Current passphrase','current-password','old')}${password('New passphrase','new-password')}<button>Change passphrase</button></form></section>`;
@@ -355,6 +403,7 @@ async function mutate(action, data, form) {
   if (formError) formError.textContent = '';
   try {
     if (pendingRead) await pendingRead.catch(() => {});
+    if (action === 'photo') data = {photo:form ? await resizeProfilePhoto(data.file) : null};
     const result = await rpc(action,data);
     if (action === 'login') {
       token = result.token;
@@ -375,7 +424,7 @@ async function mutate(action, data, form) {
       if (action === 'reopen') page = 'Play';
       await sync(true);
       if (byId('sync').textContent === 'Synced') {
-        const message = {deck:'Deck marker saved.',finish:'Game finished.',cancel:'Game cancelled.',delete_game:'Game deleted from History and the leaderboard.'}[action];
+        const message = {photo:data.photo ? 'Profile photo saved.' : 'Profile photo removed.',deck:'Deck marker saved.',finish:'Game finished.',cancel:'Game cancelled.',delete_game:'Game deleted from History and the leaderboard.'}[action];
         notice(message ?? (result.round_finalized ? 'Score saved. Round complete.' : 'Saved.'));
       }
     }

@@ -101,3 +101,11 @@ select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .deck-options form h3{margin:0}
 .deck-options form [role=alert]:empty{display:none}
 @media(max-width:600px){.score-card .deck-marker{font-size:10px}}
+.game-timing{display:flex;flex-wrap:wrap;gap:4px 12px;color:#66563c;font-size:13px}
+.round-header .game-timing{margin:4px 0 8px}
+.profile-photo{display:flex;gap:12px;align-items:flex-start;margin:0 0 18px}
+.profile-photo img{border-radius:50%;flex:none;object-fit:cover}
+.profile-photo form{min-width:0;gap:5px}
+.profile-photo input{width:100%;padding:6px}
+.profile-photo [role=alert]:empty{display:none}
+@media(max-width:600px){.round-header .game-timing{grid-column:1/-1;font-size:11px}}
