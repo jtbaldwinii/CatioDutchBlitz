@@ -105,7 +105,7 @@ function virtualDicePoints(dice) {
     const face = index+1;
     const single = face === 1 ? 100 : face === 5 ? 50 : 0;
     if (!single && count < 3) return special || null;
-    const group = [0,0,0,face*200,1000,2000,3000];
+    const group = [0,0,0,face === 5 ? 500 : face*200,1000,2000,3000];
     total += count < 3 ? count*single : group[count];
   }
   return Math.max(total,special);
