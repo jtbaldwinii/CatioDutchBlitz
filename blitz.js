@@ -644,6 +644,7 @@ document.addEventListener('click', event => {
     field.focus();
     return;
   }
+  if (action === 'farkle_finish' && !confirm('Finish this game using the banked scores? Unbanked points will be discarded.')) return;
   if (action === 'farkle_undo' && !confirm('Undo the last action in this Farkle game?')) return;
   if (action === 'view_profile') {
     if (!state.players.some(player => player.id === id && player.status === 'approved')) return;

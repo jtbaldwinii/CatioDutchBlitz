@@ -45,12 +45,16 @@ function farkleCounts(game, pos) {
   };
 }
 
+function farkleWon(game, position) {
+  return game.board.winners?.includes(position) ?? game.board.winner === position;
+}
+
 function farkleStandings(game) {
   const players = [...game.board.players].sort((a,b) => b.score-a.score);
   const completed = game.status === 'completed';
   return `<div class="standings"><h3>${completed ? 'Final standings' : 'Banked scores'}</h3>
     <ul class="standings-grid">${players.map(player => {
-      const leading = completed ? player.pos === game.board.winner : player.score>0 && player.score===players[0].score;
+      const leading = completed ? farkleWon(game,player.pos) : player.score>0 && player.score===players[0].score;
       const counts = completed ? farkleCounts(game,player.pos) : null;
       return `<li class="standing${leading ? ' leading' : ''}">
         <div class="standing-name">${playerProfileLink(player.account_id,player.name,completed)}
@@ -75,7 +79,11 @@ function farkleTurnHistory(game) {
 
 function farkleResult(game, current = false) {
   const host = game.host_id === state.me.id || state.me.admin;
-  return `<section class="history-game"><h2>${escape(game.board.players[game.board.winner]?.name ?? 'Player')} wins Farkle</h2>
+  const winners = game.board.players.filter(player => farkleWon(game,player.pos));
+  const result = winners.length > 1 ? `${winners.map(player => escape(player.name)).join(' &amp; ')} tie for the win`
+    : `${escape(winners[0]?.name ?? 'Player')} wins Farkle`;
+  return `<section class="history-game"><h2>${result}</h2>
+    ${game.board.finished_early ? '<p class="muted">Finished early</p>' : ''}
     ${gameTiming(game)}${farkleStandings(game)}${farkleTurnHistory(game)}
     <div class="actions">${resultShareButton('farkle',game.id)}
       ${current ? actionButton('Done','dismiss_farkle') : ''}
@@ -225,7 +233,7 @@ function farklePlay() {
     ${rolls.length ? `<p>Current rolls · ${rolls.map(roll => roll.points.toLocaleString()+(roll.hot ? ' (hot dice)' : '')).join(' · ')}</p>` : ''}
     <div class="actions game-share">${shareGameButton('farkle',game.id)}</div>
     ${farkleTurnHistory(game)}
-    ${host ? `<div class="actions">${game.can_undo ? farkleControl('Undo last action','farkle_undo',game) : ''}${farkleControl('Cancel game','farkle_cancel',game)}</div>` : ''}
+    ${host ? `<div class="actions">${game.can_undo ? farkleControl('Undo last action','farkle_undo',game) : ''}${farkleControl('Finish game early','farkle_finish',game) + farkleControl('Cancel game','farkle_cancel',game)}</div>` : ''}
   </section>`;
 }
 
@@ -241,7 +249,7 @@ function farkleLeaderboard() {
       if (!player.account_id) continue;
       const stats = players.get(player.account_id) ?? {id:player.account_id,name:player.name,games:0,wins:0,best:0,hot:0};
       stats.games++;
-      stats.wins += Number(game.board.winner === player.pos);
+      stats.wins += Number(farkleWon(game,player.pos));
       stats.best = Math.max(stats.best,player.score);
       stats.hot += farkleCounts(game,player.pos).hot;
       players.set(player.account_id,stats);
@@ -260,7 +268,7 @@ function farkleProfileStats(id, blitzStats) {
     .map(game => [game,game.board.players.find(player => player.account_id === id)])
     .filter(([,player]) => player);
   const totalGames = matches.length+(blitzStats?.games ?? 0);
-  const farkleWins = matches.filter(([game,player]) => game.board.winner===player.pos).length;
+  const farkleWins = matches.filter(([game,player]) => farkleWon(game,player.pos)).length;
   const wins = farkleWins+(blitzStats?.wins ?? 0);
   const overall = totalGames ? `<section class="panel"><h2>Overall</h2><p>${totalGames} ${totalGames === 1 ? 'game' : 'games'} · ${wins} ${wins === 1 ? 'win' : 'wins'} · ${Math.round(wins/totalGames*100)}% win rate</p></section>` : '';
   if (!matches.length) return overall + '<section class="panel"><h2>Farkle stats</h2><p>No completed Farkle games yet.</p></section>';

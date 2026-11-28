@@ -10,7 +10,7 @@ function shareRoster(gameType,id) {
   if (!game) return null;
   if (gameType === 'farkle') {
     return {title:'Farkle',players:[...game.board.players].sort((a,b) => b.score-a.score)
-      .map(p => ({name:p.name,account:p.account_id,score:p.score,winner:p.pos === game.board.winner}))};
+      .map(p => ({name:p.name,account:p.account_id,score:p.score,winner:farkleWon(game,p.pos)}))};
   }
   const last = roundStandings(game).at(-1);
   if (!last) return null;
