@@ -176,16 +176,23 @@ function farklePlay() {
   const canScore = host || player.account_id === state.me.id;
   const subtotal = rolls.reduce((points,roll) => points+roll.points,0);
   const virtual = game.board.mode === 'virtual';
-  const previous = game.board.turns.at(-1);
-  const virtualBust = virtual && previous?.farkle && !rolls.length && !game.board.dice;
+  const pendingBust = game.board.pending_bust;
+  const bustPanel = pendingBust ? `<div class="farkle-bust" aria-label="Farkle result">
+    <h3>${escape(player.name)} Farkled</h3>
+    ${pendingBust.faces ? `<div class="virtual-dice" aria-label="Failed roll">${pendingBust.faces.map(face =>
+      `<span class="virtual-die" role="img" aria-label="Rolled ${face}">${dieFaces[face-1]}</span>`).join('')}</div>` : ''}
+    <p>${subtotal.toLocaleString()} forfeited · 0 banked</p>
+    ${canScore ? farkleControl(next ? 'Continue to '+escape(next.name) : 'Continue','farkle_ack_bust',game)
+      : '<p>Waiting for the active player or host to continue.</p>'}
+  </div>` : '';
   return `<section class="farkle-play">
     <div class="farkle-turn"><h2>${escape(player.name)} is up</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
       ${phase === 'normal' ? '' : `<p>${phase === 'tie' ? 'Tiebreak' : 'Final round'} · ${queue.length} ${queue.length === 1 ? 'turn' : 'turns'} left</p>`}
-      <strong>${subtotal.toLocaleString()} at risk</strong>${rolls.at(-1)?.hot ? ' <span class="lead-label">Hot dice · roll all six</span>' : ''}
+      <strong>${subtotal.toLocaleString()} ${pendingBust ? 'forfeited' : 'at risk'}</strong>${!pendingBust && rolls.at(-1)?.hot ? ' <span class="lead-label">Hot dice · roll all six</span>' : ''}
     </div>
+    ${bustPanel}
     ${farkleStandings(game)}
-    ${virtualBust ? `<p role="status">${escape(players[previous.player].name)} Farkled · ${previous.forfeited.toLocaleString()} forfeited</p>` : ''}
-    ${virtual ? virtualDiceEntry(game,canScore,subtotal) : canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
+    ${pendingBust ? '' : virtual ? virtualDiceEntry(game,canScore,subtotal) : canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
       ${field('Points from this roll','points','number',`min="50" max="10000" step="50" inputmode="numeric" value="${escape(drafts.get('farkle/'+game.id+'/'+game.version)?.points)}"`)}
       <details class="special-rolls"><summary>Special rolls</summary><div class="actions">
         ${specialRolls.map(([name,points]) => actionButton(`${name} · ${points.toLocaleString()}`,'farkle_preset',`data-points="${points}"`)).join('')}

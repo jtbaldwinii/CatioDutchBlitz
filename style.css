@@ -157,3 +157,6 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .virtual-kept{margin:8px 0;color:var(--teal)}
 .virtual-kept strong{font-size:13px}
 .virtual-die.held-die{background:#e9c773;color:#473307;border-color:#957027}
+.farkle-bust{margin:10px 0;padding:12px;border:2px solid var(--rust);border-radius:12px;background:#f4e5d1}
+.farkle-bust h3,.farkle-bust p{margin:0 0 6px}
+.farkle-bust .virtual-dice{margin:8px 0}
