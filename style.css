@@ -110,3 +110,4 @@ select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .profile-photo [role=alert]:empty{display:none}
 @media(max-width:600px){.round-header .game-timing{grid-column:1/-1;font-size:11px}}
 .score-card input.blitz-zero{background:#f8e6ae;border-color:#947023;color:#473307;font-weight:750}
+.account-avatar{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;object-fit:cover;width:28px;height:28px;margin-right:6px;border-radius:50%;background:#eee6d5;color:#294e49;font-size:11px;font-weight:750}

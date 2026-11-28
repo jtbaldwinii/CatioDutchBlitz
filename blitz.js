@@ -141,6 +141,13 @@ const blitzCount = count => `${count} ${count === 1 ? 'Blitz' : 'Blitzes'}`;
 const signed = value => value > 0 ? `+${value}` : String(value);
 const leaderNames = leaders => escape(leaders.map(player => player.display_name).join(' & '));
 
+function accountAvatar(name, photo) {
+  const initials = name.trim().split(/\s+/).slice(0,2).map(word => [...word][0]).join('').toUpperCase();
+  return photo && /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(photo)
+    ? `<img class="account-avatar" src="data:image/jpeg;base64,${escape(photo)}" alt="" width="28" height="28">`
+    : `<span class="account-avatar" aria-hidden="true">${escape(initials)}</span>`;
+}
+
 function standings(game, last, final = false) {
   const ranked = last?.ranked ?? game.participants;
   const lead = last?.leaders[0];
@@ -159,7 +166,7 @@ function standings(game, last, final = false) {
       const tied = last?.leaders.length > 1;
       const label = final ? (tied ? 'Co-winner' : 'Winner') : (tied ? 'Tied lead' : 'Leader');
       return `<li class="${leading ? 'standing leading' : 'standing'}">
-        <div class="standing-name">${escape(player.display_name)}${leading ? ` <span class="lead-label">${label}</span>` : ''} ${deckMarker(player)}</div>
+        <div class="standing-name">${final ? accountAvatar(player.display_name,state.players.find(account => account.id === player.player_id)?.photo) : ''}${escape(player.display_name)}${leading ? ` <span class="lead-label">${label}</span>` : ''} ${deckMarker(player)}</div>
         <strong class="standing-total">${last?.totals.get(player.id) ?? 0}</strong>
         <span class="blitz-count">${blitzCount(last?.blitzes.get(player.id) ?? 0)}</span>
         ${last ? `<span class="round-delta">${signed(last.points.get(player.id) ?? 0)} last round</span>` : ''}
@@ -358,7 +365,7 @@ function profile() {
   return `<section class="panel"><h2>Profile</h2><p>@${escape(state.me.username)}</p>
     <div class="profile-photo">
       ${photo ? `<img src="data:image/jpeg;base64,${escape(state.me.photo)}" alt="Your profile photo" width="88" height="88">` : ''}
-      <form data-action="photo"><label>Profile photo<input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif" required></label>
+      <form data-action="photo"><p class="scoring-note">Signed-in players can see your photo in game results.</p><label>Profile photo<input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif" required></label>
         <div class="actions"><button>Save photo</button>${photo ? actionButton('Remove photo','photo') : ''}</div><span role="alert"></span>
       </form>
     </div>
@@ -369,12 +376,12 @@ function profile() {
 }
 
 function accounts() {
-  const users = state.players.filter(p => !p.admin);
+  const users = state.players;
   return `<section><h2>Player accounts</h2>${users.length ? '' : '<p>No player accounts to manage.</p>'}
-    <div class="grid">${users.map(p => `<article class="card"><h3>${escape(p.name)}</h3><p>@${escape(p.username)} · ${escape(p.status)}</p>
-    <div class="actions">${p.status !== 'approved' ? actionButton('Approve','approve',`data-id="${p.id}" data-status="approved"`) : ''}
+    <div class="grid">${users.map(p => `<article class="card"><h3>${accountAvatar(p.name,p.photo)}${escape(p.name)}</h3><p>@${escape(p.username)} · ${p.admin ? 'Site administrator' : escape(p.status)}</p>
+    ${p.admin ? '' : `<div class="actions">${p.status !== 'approved' ? actionButton('Approve','approve',`data-id="${p.id}" data-status="approved"`) : ''}
     ${p.status !== 'disabled' ? actionButton('Disable','approve',`data-id="${p.id}" data-status="disabled"`) : ''}
-    ${p.status === 'approved' ? actionButton('Create recovery code','issue_code',`data-id="${p.id}"`) : ''}</div></article>`).join('')}</div></section>`;
+    ${p.status === 'approved' ? actionButton('Create recovery code','issue_code',`data-id="${p.id}"`) : ''}</div>`}</article>`).join('')}</div></section>`;
 }
 
 function render() {
