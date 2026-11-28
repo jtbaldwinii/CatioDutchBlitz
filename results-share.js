@@ -23,9 +23,9 @@ const shareDialog = byId('share-results-dialog');
 let shareData;
 let shareFile;
 
-function drawShareText(ctx,text,x,y,maxWidth,size,color,weight=700) {
+function drawShareText(ctx,text,x,y,maxWidth,size,color,family='Georgia, serif') {
   ctx.fillStyle = color;
-  ctx.font = `${weight} ${size}px Georgia, serif`;
+  ctx.font = `900 ${size}px ${family}`;
   ctx.fillText(text,x,y,maxWidth);
 }
 
@@ -43,6 +43,11 @@ function shareAvatar(ctx,player,image,x,y,radius,background) {
     drawShareText(ctx,initials,x,y+radius*.26,radius*1.6,radius*.76,'#302c25');
   }
   ctx.restore();
+  ctx.beginPath();
+  ctx.arc(x,y,radius,0,Math.PI*2);
+  ctx.strokeStyle = '#fff3d9';
+  ctx.lineWidth = radius>80 ? 8 : 4;
+  ctx.stroke();
 }
 
 function spark(ctx,x,y,r,color) {
@@ -60,34 +65,121 @@ function spark(ctx,x,y,r,color) {
   ctx.fill();
 }
 
-function drawGameIcon(ctx,title,x,y) {
+function drawGameIcon(ctx,title,x,y,angle,size) {
   ctx.save();
   ctx.translate(x,y);
-  ctx.rotate(-.16);
-  ctx.fillStyle = '#e9c773';
-  ctx.strokeStyle = '#294e49';
-  ctx.lineWidth = 3;
+  ctx.rotate(angle);
+  ctx.scale(size/50,size/50);
+  const dice = title === 'Farkle';
+  const width = dice ? 50 : 36;
+  ctx.fillStyle = '#a8492e';
   ctx.beginPath();
-  ctx.roundRect(-25,-25,50,50,8);
+  ctx.roundRect(-width/2,-20,width,54,8);
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#294e49';
-  if (title === 'Farkle') {
+  ctx.fillStyle = '#fff0d3';
+  ctx.beginPath();
+  ctx.roundRect(-width/2,-25,width,50,8);
+  ctx.fill();
+  if (dice) {
+    ctx.fillStyle = '#a8492e';
     for (const [px,py] of [[-12,-12],[12,-12],[0,0],[-12,12],[12,12]]) {
       ctx.beginPath();
       ctx.arc(px,py,3.6,0,Math.PI*2);
       ctx.fill();
     }
   } else {
-    ctx.beginPath();
-    ctx.moveTo(0,-17);
-    ctx.lineTo(13,0);
-    ctx.lineTo(0,17);
-    ctx.lineTo(-13,0);
-    ctx.closePath();
-    ctx.fill();
+    spark(ctx,0,0,12,'#a8492e');
   }
   ctx.restore();
+}
+
+function drawWinnerRibbon(ctx,x,y,label) {
+  ctx.fillStyle = '#e9b645';
+  ctx.beginPath();
+  ctx.moveTo(x,y+4);
+  ctx.quadraticCurveTo(x+168,y-18,x+336,y+4);
+  ctx.lineTo(x+318,y+27);
+  ctx.lineTo(x+336,y+52);
+  ctx.quadraticCurveTo(x+168,y+34,x,y+52);
+  ctx.lineTo(x+18,y+27);
+  ctx.closePath();
+  ctx.fill();
+  ctx.textAlign = 'center';
+  drawShareText(ctx,label,x+168,y+34,280,30,'#183e38','system-ui, sans-serif');
+}
+
+function drawPosterHeading(ctx,title) {
+  ctx.textAlign = 'center';
+  drawShareText(ctx,'C A T I O   R E S O R T',450,62,640,34,'#174740','system-ui, sans-serif');
+  ctx.save();
+  ctx.translate(450,179);
+  ctx.rotate(-.024);
+  drawShareText(ctx,title.toUpperCase(),0,5,682,title==='Farkle'?122:103,'#76331e');
+  drawShareText(ctx,title.toUpperCase(),0,0,682,title==='Farkle'?122:103,'#b14523');
+  ctx.restore();
+  spark(ctx,76,118,39,'#246055');
+  spark(ctx,119,169,19,'#c29133');
+  spark(ctx,826,108,44,'#c29133');
+  spark(ctx,797,169,19,'#246055');
+}
+
+function addPrintGrain(ctx,width,height) {
+  let seed = 18375;
+  const random = () => {
+    seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  };
+  ctx.save();
+  for (const [color,opacity] of [['#4b321a',.075],['#fff5df',.13]]) {
+    ctx.fillStyle = color;
+    ctx.globalAlpha = opacity;
+    for (let i=0;i<width*height/31;i++) {
+      ctx.fillRect(random()*width,random()*height,random()*2+.4,random()*2+.4);
+    }
+  }
+  ctx.restore();
+}
+
+function paintShareCard(canvas,data,photos) {
+  const winners = data.players.filter(player => player.winner).length;
+  const heroHeight = 350;
+  const rowHeight = 137;
+  canvas.width = 900;
+  canvas.height = 251 + winners*heroHeight + (data.players.length-winners)*rowHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f7ebd1';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  drawPosterHeading(ctx,data.title);
+  let y = 220;
+  for (const [index,player] of data.players.entries()) {
+    if (player.winner) {
+      ctx.fillStyle = '#124b43';
+      ctx.beginPath();
+      ctx.roundRect(23,y,854,heroHeight-15,38);
+      ctx.fill();
+      shareAvatar(ctx,player,photos[index],176,y+166,110,'#e9b645');
+      drawWinnerRibbon(ctx,310,y+33,winners>1?'CO-WINNER':'WINNER');
+      drawGameIcon(ctx,data.title,758,y+61,-.36,69);
+      drawGameIcon(ctx,data.title,817,y+122,.27,58);
+      spark(ctx,744,y+143,16,'#e9b645');
+      ctx.textAlign = 'left';
+      drawShareText(ctx,player.name,316,y+166,406,61,'#fff2d7');
+      drawShareText(ctx,player.score.toLocaleString(),304,y+284,540,126,'#fff2d7');
+      y += heroHeight;
+    } else {
+      shareAvatar(ctx,player,photos[index],103,y+58,48,index%2 ? '#b7673e' : '#a1aa76');
+      ctx.textAlign = 'left';
+      drawShareText(ctx,player.name,176,y+75,433,47,'#174740');
+      ctx.textAlign = 'right';
+      drawShareText(ctx,player.score.toLocaleString(),835,y+75,208,48,'#174740');
+      if (index<data.players.length-1) {
+        ctx.fillStyle = '#c29133';
+        ctx.fillRect(44,y+121,806,3);
+      }
+      y += rowHeight;
+    }
+  }
+  addPrintGrain(ctx,canvas.width,canvas.height);
 }
 
 async function prepareShareCard() {
@@ -112,44 +204,7 @@ async function prepareShareCard() {
     }));
     if (shareData !== data || data.revision !== revision) return;
     const canvas = byId('result-card-canvas');
-    const winners = data.players.filter(p => p.winner).length;
-    const heroHeight = 190;
-    const rowHeight = 104;
-    canvas.width = 900;
-    canvas.height = 250 + winners*heroHeight + (data.players.length-winners)*rowHeight;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#f6ebd6';
-    ctx.fillRect(0,0,canvas.width,canvas.height);
-    ctx.textAlign = 'center';
-    drawShareText(ctx,'CATIO RESORT',450,64,680,28,'#294e49');
-    drawShareText(ctx,data.title.toUpperCase(),450,149,720,76,'#a8492e');
-    spark(ctx,71,105,31,'#294e49');
-    drawGameIcon(ctx,data.title,828,109);
-    let y = 188;
-    for (const [index,player] of data.players.entries()) {
-      if (player.winner) {
-        ctx.fillStyle = '#294e49';
-        ctx.beginPath();
-        ctx.roundRect(40,y,820,166,22);
-        ctx.fill();
-        shareAvatar(ctx,player,photos[index],139,y+83,61,'#e9c773');
-        ctx.textAlign = 'left';
-        drawShareText(ctx,winners>1?'CO-WINNER':'WINNER',229,y+42,450,25,'#e9c773');
-        drawShareText(ctx,player.name,229,y+101,555,55,'#fffcf4');
-        ctx.textAlign = 'right';
-        drawShareText(ctx,player.score.toLocaleString(),822,y+150,500,55,'#fffcf4');
-        y += heroHeight;
-      } else {
-        shareAvatar(ctx,player,photos[index],100,y+44,39,index%2 ? '#e9c773' : '#cccda7');
-        ctx.textAlign = 'left';
-        drawShareText(ctx,player.name,158,y+55,480,37,'#294e49');
-        ctx.textAlign = 'right';
-        drawShareText(ctx,player.score.toLocaleString(),823,y+55,160,37,'#294e49');
-        ctx.fillStyle = '#d8c6a7';
-        ctx.fillRect(54,y+89,792,2);
-        y += rowHeight;
-      }
-    }
+    paintShareCard(canvas,data,photos);
     const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/png'));
     if (shareData !== data || data.revision !== revision) return;
     if (!blob) throw Error('Could not render the result card.');
