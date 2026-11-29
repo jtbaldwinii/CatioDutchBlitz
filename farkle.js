@@ -133,6 +133,28 @@ function farkleControl(label, action, game) {
 
 const diePips = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
 let lastVirtualRoll;
+let savedDicePreview;
+
+function previewWatchedSave(game) {
+  const previous = lastVirtualRoll;
+  if (savedDicePreview && savedDicePreview.game.id === game?.id) return savedDicePreview;
+  if (!previous || !game || previous.id !== game.id || previous.version >= game.version ||
+      busy || !content.querySelector('.virtual-board') || content.querySelector('.virtual-save-preview')) return;
+  const before = previous.board;
+  if (before.players[before.current].account_id === state.me.id ||
+      game.board.turns.length < before.turns.length) return;
+  const finishedTurn = game.board.turns[before.turns.length];
+  const rolls = finishedTurn?.rolls ?? game.board.rolls;
+  const roll = rolls[before.rolls.length];
+  if (!roll?.kept?.length) return;
+
+  savedDicePreview = {game:previous,roll};
+  setTimeout(() => {
+    savedDicePreview = undefined;
+    if (page === 'Farkle' && content.querySelector('.virtual-save-preview')) render();
+  },1000);
+  return savedDicePreview;
+}
 
 function virtualDie(face, kind = '', animate = false) {
   const pips = diePips[face];
@@ -180,34 +202,37 @@ function virtualSelectionSummary(points, subtotal, selectedCount, diceCount) {
   return `${points.toLocaleString()} Selected, ${(subtotal+points).toLocaleString()} Total${selectedCount===diceCount ? ' · Hot dice' : ''}`;
 }
 
-function virtualDiceEntry(game, canScore, subtotal) {
+function virtualDiceEntry(game, canScore, subtotal, preview) {
   const {dice,players,current,rolls,turns} = game.board;
   const previous = lastVirtualRoll;
   let animate = false;
-  if (dice && previous?.game === game.id && game.version > previous.version) {
-    const advancedTurn = turns.length > previous.turn;
-    const advancedRoll = turns.length === previous.turn &&
-      (rolls.length > previous.roll || (rolls.length === previous.roll && !previous.dice));
+  if (!preview && dice && previous?.id === game.id && game.version > previous.version) {
+    const before = previous.board;
+    const advancedTurn = turns.length > before.turns.length;
+    const advancedRoll = turns.length === before.turns.length &&
+      (rolls.length > before.rolls.length || (rolls.length === before.rolls.length && !before.dice));
     animate = advancedTurn || advancedRoll;
   }
-  lastVirtualRoll = {game:game.id,version:game.version,turn:turns.length,roll:rolls.length,dice:Boolean(dice)};
+  if (!preview) lastVirtualRoll = game;
   const draft = `virtual/${game.id}/${game.version}`;
   const selected = drafts.get(draft) ?? [];
   const saved = savedVirtualDice(rolls);
-  const latest = rolls.at(-1);
-  const arriving = !canScore && animate && !latest?.hot ? latest?.kept ?? [] : [];
+  const arriving = preview?.kept ?? [];
+  const firstArrival = saved.length;
+  if (preview) saved.push(...arriving.map(index => preview.faces[index]));
   const columns = Array.from({length:6},(_,index) => {
-    const face = dice?.[index];
+    const face = preview ? (arriving.includes(index) ? null : preview.faces[index]) : dice?.[index];
     const order = selected.indexOf(String(index));
     const rolled = !face ? '' : canScore ? `<label class="virtual-die-choice" ${order < 0 ? '' : `data-slot="${saved.length+order}"`}>
       <input type="checkbox" name="kept" value="${index}" data-face="${face}" ${selected.includes(String(index)) ? 'checked' : ''}
         aria-label="Keep die ${index+1}, ${face}">${virtualDie(face,'selectable',animate)}</label>` : virtualDie(face,'',animate);
-    const source = arriving[index-saved.length+arriving.length];
+    const source = arriving[index-firstArrival];
     return `<div class="virtual-column"><div class="virtual-slot">${rolled}</div>
       <div class="virtual-slot${source === undefined ? '' : ` virtual-slot-arriving" data-slot="${source}`}">${saved[index] ? virtualDie(saved[index],'held') : ''}</div></div>`;
   }).join('');
   const board = `<fieldset class="virtual-trays"><legend>Rolled dice</legend>
     <div class="virtual-board"><span class="virtual-saved-label">Saved dice</span>${columns}</div></fieldset>`;
+  if (preview) return `${board}<p class="virtual-points virtual-save-preview" role="status">+${preview.points.toLocaleString()} saved</p>`;
   if (!canScore) return `${board}<p class="virtual-points">Waiting for the active player to ${dice ? 'choose dice' : 'roll'}.</p>`;
   const points = virtualDicePoints(selected.map(index => dice?.[Number(index)]));
   const needed = players[current].opened ? 0 : 500;
@@ -248,27 +273,29 @@ function lastFarkleTurn(board) {
   if (!turn) return '';
   const name = escape(board.players[turn.player].name);
   const result = turn.farkle
-    ? `Farkled${turn.rolls.some(roll => roll.hot) ? ' after hot dice' : ''} · ${turn.forfeited.toLocaleString()} forfeited`
-    : `banked ${turn.banked.toLocaleString()} points`;
+    ? `<strong>Farkled</strong>${turn.rolls.some(roll => roll.hot) ? ' after hot dice' : ''} · ${turn.forfeited.toLocaleString()} forfeited`
+    : `banked <strong>${turn.banked.toLocaleString()} points</strong>`;
   return `<p class="farkle-last-turn"><strong>Last turn</strong> · ${name} ${result}</p>`;
 }
 
 function farklePlay() {
   const games = state.farkle_games;
   const completed = games.find(game => game.status === 'completed' && game.id === sessionStorage.getItem(farkleViewedKey));
-  if (completed) return farkleResult(completed,true);
-  const game = games.find(game => game.status === 'active');
+  const active = games.find(game => game.status === 'active');
+  const preview = previewWatchedSave(completed ?? active);
+  if (completed && !preview) return farkleResult(completed,true);
+  const game = preview?.game ?? active;
   if (!game) return farkleNewGame();
   const {players,current,queue,phase,rolls} = game.board;
   const player = players[current];
   const photo = state.players.find(account => account.id === player.account_id)?.photo;
   const next = phase === 'normal' ? players[(current+1)%players.length] : players[queue[1]];
   const host = game.host_id === state.me.id || state.me.admin;
-  const canScore = host || player.account_id === state.me.id;
+  const canScore = !preview && (host || player.account_id === state.me.id);
   const subtotal = rolls.reduce((points,roll) => points+roll.points,0);
   const virtual = game.board.mode === 'virtual';
   const pendingBust = game.board.pending_bust;
-  const playing = game.board.dice || rolls.length || pendingBust;
+  const playing = preview || game.board.dice || rolls.length || pendingBust;
   const bustPanel = pendingBust ? `<div class="farkle-bust" aria-label="Farkle result">
     <h3>${escape(player.name)} Farkled</h3>
     ${pendingBust.faces ? `<div class="virtual-dice" aria-label="Failed roll">${pendingBust.faces.map(face => virtualDie(face)).join('')}</div>` : ''}
@@ -286,7 +313,7 @@ function farklePlay() {
       <strong>${subtotal.toLocaleString()} ${pendingBust ? 'forfeited' : 'at risk'}</strong>${!pendingBust && rolls.at(-1)?.hot ? ' <span class="hot-dice-tag">✦ Hot Dice · all six</span>' : ''}
     </div></div>
     ${bustPanel}
-    ${pendingBust ? '' : virtual ? virtualDiceEntry(game,canScore,subtotal) : canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
+    ${pendingBust ? '' : virtual ? virtualDiceEntry(game,canScore,subtotal,preview?.roll) : canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
       ${field('Points from this roll','points','number',`min="50" max="10000" step="50" inputmode="numeric" value="${escape(drafts.get('farkle/'+game.id+'/'+game.version)?.points)}"`)}
       <details class="special-rolls"><summary>Special rolls</summary><div class="actions">
         ${specialRolls.map(([name,points]) => actionButton(`${name} · ${points.toLocaleString()}`,'farkle_preset',`data-points="${points}"`)).join('')}
@@ -301,7 +328,7 @@ function farklePlay() {
     ${rolls.length ? `<p>Current rolls · ${rolls.map(roll => roll.points.toLocaleString()+(roll.hot ? ' (hot dice)' : '')).join(' · ')}</p>` : ''}
     <div class="actions game-share">${shareGameButton('farkle',game.id)}</div>
     ${farkleTurnHistory(game)}
-    ${host ? `<div class="actions">${game.can_undo ? farkleControl('Undo last action','farkle_undo',game) : ''}${farkleControl('Finish game early','farkle_finish',game) + farkleControl('Cancel game','farkle_cancel',game)}</div>` : ''}
+    ${host && !preview ? `<div class="actions">${game.can_undo ? farkleControl('Undo last action','farkle_undo',game) : ''}${farkleControl('Finish game early','farkle_finish',game) + farkleControl('Cancel game','farkle_cancel',game)}</div>` : ''}
   </section>`;
 }
 
