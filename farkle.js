@@ -164,22 +164,15 @@ function virtualDicePoints(dice) {
   return Math.max(total,special);
 }
 
-function savedDiceSlots(rolls) {
-  const slots = Array(6).fill(null);
-  let latest = [];
+function savedVirtualDice(rolls) {
+  const saved = [];
   for (const roll of rolls) {
-    latest = [];
-    if (roll.hot) slots.fill(null);
+    if (roll.hot) saved.length = 0;
     else if (roll.faces && roll.kept) {
-      // Roll indexes address only open columns. Saved dice keep their original columns.
-      const open = slots.flatMap((face,slot) => face === null ? [slot] : []);
-      for (const index of roll.kept) {
-        slots[open[index]] = roll.faces[index];
-        latest.push(open[index]);
-      }
+      saved.push(...roll.kept.map(index => roll.faces[index]));
     }
   }
-  return {slots,latest};
+  return saved;
 }
 
 function virtualSelectionSummary(points, subtotal, selectedCount, diceCount) {
@@ -200,17 +193,18 @@ function virtualDiceEntry(game, canScore, subtotal) {
   lastVirtualRoll = {game:game.id,version:game.version,turn:turns.length,roll:rolls.length,dice:Boolean(dice)};
   const draft = `virtual/${game.id}/${game.version}`;
   const selected = drafts.get(draft) ?? [];
-  const {slots,latest} = savedDiceSlots(rolls);
-  let nextDie = 0;
-  const columns = slots.map((saved,slot) => {
-    const index = saved === null ? nextDie++ : -1;
+  const saved = savedVirtualDice(rolls);
+  const latest = rolls.at(-1);
+  const arriving = !canScore && animate && !latest?.hot ? latest?.kept ?? [] : [];
+  const columns = Array.from({length:6},(_,index) => {
     const face = dice?.[index];
-    const rolled = !face ? '' : canScore ? `<label class="virtual-die-choice">
+    const order = selected.indexOf(String(index));
+    const rolled = !face ? '' : canScore ? `<label class="virtual-die-choice" ${order < 0 ? '' : `data-slot="${saved.length+order}"`}>
       <input type="checkbox" name="kept" value="${index}" data-face="${face}" ${selected.includes(String(index)) ? 'checked' : ''}
         aria-label="Keep die ${index+1}, ${face}">${virtualDie(face,'selectable',animate)}</label>` : virtualDie(face,'',animate);
-    const arriving = !canScore && animate && latest.includes(slot);
+    const source = arriving[index-saved.length+arriving.length];
     return `<div class="virtual-column"><div class="virtual-slot">${rolled}</div>
-      <div class="virtual-slot${arriving ? ' virtual-slot-arriving' : ''}">${saved === null ? '' : virtualDie(saved,'held')}</div></div>`;
+      <div class="virtual-slot${source === undefined ? '' : ` virtual-slot-arriving" data-slot="${source}`}">${saved[index] ? virtualDie(saved[index],'held') : ''}</div></div>`;
   }).join('');
   const board = `<fieldset class="virtual-trays"><legend>Rolled dice</legend>
     <div class="virtual-board"><span class="virtual-saved-label">Saved dice</span>${columns}</div></fieldset>`;
@@ -218,7 +212,7 @@ function virtualDiceEntry(game, canScore, subtotal) {
   const points = virtualDicePoints(selected.map(index => dice?.[Number(index)]));
   const needed = players[current].opened ? 0 : 500;
   return `<form class="farkle-entry virtual-entry" data-action="farkle_virtual_turn"
-    data-game="${escape(game.id)}" data-version="${game.version}" data-draft="${escape(draft)}" data-subtotal="${subtotal}" data-min-bank="${needed}">
+    data-game="${escape(game.id)}" data-version="${game.version}" data-draft="${escape(draft)}" data-subtotal="${subtotal}" data-min-bank="${needed}" data-saved="${saved.length}">
     ${board}
     <p class="virtual-points" role="status">${dice ? virtualSelectionSummary(points,subtotal,selected.length,dice.length) : 'Roll to start'}</p>
     <div class="actions">${dice ? `<button class="primary" name="choice" value="farkle_virtual_continue" ${points ? '' : 'disabled'}>Roll again</button>
@@ -228,14 +222,22 @@ function virtualDiceEntry(game, canScore, subtotal) {
   </form>`;
 }
 
-function updateVirtualSelection(form) {
-  const selection = [...form.querySelectorAll('input[name=kept]:checked')];
-  drafts.set(form.dataset.draft,selection.map(input => input.value));
-  const points = virtualDicePoints(selection.map(input => Number(input.dataset.face)));
-  const count = form.querySelectorAll('input[name=kept]').length;
+function updateVirtualSelection(form, input) {
+  const order = (drafts.get(form.dataset.draft) ?? []).filter(index => index !== input.value);
+  if (input.checked) order.push(input.value);
+  drafts.set(form.dataset.draft,order);
+  const dice = [...form.querySelectorAll('input[name=kept]')];
+  const saved = Number(form.dataset.saved);
+  for (const die of dice) {
+    const position = order.indexOf(die.value);
+    if (position < 0) delete die.parentElement.dataset.slot;
+    else die.parentElement.dataset.slot = saved+position;
+  }
+  const points = virtualDicePoints(order.map(index => Number(dice[Number(index)].dataset.face)));
+  const count = dice.length;
   const subtotal = Number(form.dataset.subtotal);
-  if (points && selection.length === count) celebrateHotDice('All six dice are available on the next roll.');
-  form.querySelector('.virtual-points').textContent = virtualSelectionSummary(points,subtotal,selection.length,count);
+  if (points && order.length === count) celebrateHotDice('All six dice are available on the next roll.');
+  form.querySelector('.virtual-points').textContent = virtualSelectionSummary(points,subtotal,order.length,count);
   form.querySelector('[value=farkle_virtual_continue]').disabled = !points;
   form.querySelector('[value=farkle_virtual_bank]').disabled = !points ||
     subtotal+points < Number(form.dataset.minBank);

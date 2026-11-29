@@ -171,18 +171,31 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 
 .virtual-trays{margin:0;min-inline-size:0;padding:5px 6px}
 .virtual-trays legend,.virtual-saved-label{color:var(--teal);font-size:.85rem;font-weight:700}
-.virtual-board{--tray-gap:24px;position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;max-width:378px}
+.virtual-board{--tray-gap:24px;--column-gap:5px;position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--column-gap);max-width:378px}
 .virtual-saved-label{position:absolute;top:calc((100% - var(--tray-gap)) / 2);left:0;line-height:var(--tray-gap)}
 .virtual-column{display:grid;gap:var(--tray-gap)}
 .virtual-slot{position:relative;aspect-ratio:1;border-radius:11px}
 .virtual-slot::before{content:"";position:absolute;inset:0;border:1px dashed var(--line);border-radius:inherit;background:#eee6d566}
 .virtual-slot .virtual-die{width:100%}
 .virtual-slot .virtual-die-choice{position:absolute;inset:0;z-index:1}
-.virtual-slot .virtual-die-choice:has(input:checked){transform:translateY(calc(100% + var(--tray-gap)))}
+.virtual-board [data-slot="0"]{--slot-number:0}
+.virtual-column:nth-of-type(2){--column-number:1}
+.virtual-column:nth-of-type(3){--column-number:2}
+.virtual-column:nth-of-type(4){--column-number:3}
+.virtual-column:nth-of-type(5){--column-number:4}
+.virtual-column:nth-of-type(6){--column-number:5}
+.virtual-board [data-slot="1"]{--slot-number:1}
+.virtual-board [data-slot="2"]{--slot-number:2}
+.virtual-board [data-slot="3"]{--slot-number:3}
+.virtual-board [data-slot="4"]{--slot-number:4}
+.virtual-board [data-slot="5"]{--slot-number:5}
+.virtual-board [data-slot]{--slot-offset:calc((100% + var(--column-gap)) * (var(--slot-number) - var(--column-number,0)))}
+.virtual-slot .virtual-die-choice{transform:translate(0,0)}
+.virtual-slot .virtual-die-choice[data-slot]{transform:translate(var(--slot-offset),calc(100% + var(--tray-gap)))}
 @media(prefers-reduced-motion:no-preference){
   .virtual-slot .virtual-die-choice{transition:transform .24s cubic-bezier(.22,.8,.35,1)}
   .virtual-slot-arriving .virtual-die{animation:save-die .24s cubic-bezier(.22,.8,.35,1) both}
-  @keyframes save-die{from{transform:translateY(calc(-100% - var(--tray-gap)))}}
+  @keyframes save-die{from{transform:translate(var(--slot-offset),calc(-100% - var(--tray-gap)))}}
 }
 .farkle-bust{margin:10px 0;padding:12px;border:2px solid var(--rust);border-radius:12px;background:#f4e5d1}
 .farkle-bust h3,.farkle-bust p{margin:0 0 6px}
@@ -251,7 +264,7 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
   .virtual-entry legend,.virtual-points{font-size:13px}
   .farkle-play .virtual-dice{gap:2px}
   .farkle-play .virtual-dice .virtual-die{width:clamp(44px,13vw,54px);padding:4px}
-  .virtual-board{gap:4px}
+  .virtual-board{--column-gap:4px}
   .virtual-slot .virtual-die{padding:4px}
   .virtual-entry .actions{gap:4px}
   .virtual-entry .actions button{margin:0;padding:4px 8px;min-height:44px}
