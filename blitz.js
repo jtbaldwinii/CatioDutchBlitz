@@ -144,6 +144,7 @@ async function sync(force = false) {
     }
     trackFarkle(next.farkle_games);
     routeLinkedGame(next);
+    if (page === 'Farkle' && !document.hidden) announceSavedHotDice(state?.farkle_games,next.farkle_games);
     state = next;
     byId('sync').textContent = 'Synced';
     if (force || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus, select:focus'))) {
@@ -776,6 +777,9 @@ content.addEventListener('input', event => {
   if (form.dataset.action === 'farkle_virtual_turn') {
     updateVirtualSelection(form);
     return;
+  }
+  if (form.dataset.action === 'farkle_turn' && event.target.name === 'hot' && event.target.checked) {
+    celebrateHotDice('All six dice are available on the next roll.');
   }
   if (form.dataset.draft) {
     drafts.set(form.dataset.draft,Object.fromEntries(new FormData(form)));

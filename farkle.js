@@ -5,6 +5,41 @@ const specialRolls = [
   ['Four of a kind',1000],['Five of a kind',2000],['Six of a kind',3000],
   ['Straight, 1–6',1500],['Three pairs',1500],['Four of a kind plus a pair',1500],['Two triplets',2500],
 ];
+let hotDiceTimeout;
+
+function celebrateHotDice(message) {
+  const region = document.getElementById('hot-dice-announcement');
+  region.innerHTML = `<div class="hot-dice-burst">
+    <span class="hot-dice-spark" aria-hidden="true">✦</span>
+    <div><strong>Hot Dice!</strong><span>${escape(message)}</span></div>
+    <span class="hot-dice-spark" aria-hidden="true">✦</span>
+  </div>`;
+  clearTimeout(hotDiceTimeout);
+  hotDiceTimeout = setTimeout(() => region.replaceChildren(),1900);
+}
+
+function announceSavedHotDice(previousGames, games) {
+  const game = games.find(item => item.id === sessionStorage.getItem(farkleViewedKey));
+  if (!game) return;
+  const previous = previousGames?.find(item => item.id === game.id);
+  if (!previous || previous.status !== 'active' || game.version <= previous.version) return;
+  const before = previous.board;
+  const {turns,rolls,current,players} = game.board;
+  if (turns.length < before.turns.length) return;
+  const newTurns = turns.slice(before.turns.length);
+  const newRolls = newTurns.length ? rolls : rolls.slice(before.rolls.length);
+  if (newRolls.some(roll => roll.hot)) {
+    celebrateHotDice(`${players[current].name} unlocked all six dice.`);
+    return;
+  }
+  for (let index = newTurns.length-1; index >= 0; index--) {
+    const turn = newTurns[index];
+    if (turn.rolls.slice(index === 0 ? before.rolls.length : 0).some(roll => roll.hot)) {
+      celebrateHotDice(`${players[turn.player].name} cleared all six dice.`);
+      return;
+    }
+  }
+}
 
 function trackFarkle(games) {
   const tracked = games.find(game => game.id === sessionStorage.getItem(farkleViewedKey));
@@ -187,6 +222,7 @@ function updateVirtualSelection(form) {
   const points = virtualDicePoints(selection.map(input => Number(input.dataset.face)));
   const count = form.querySelectorAll('input[name=kept]').length;
   const subtotal = Number(form.dataset.subtotal);
+  if (points && selection.length === count) celebrateHotDice('All six dice are available on the next roll.');
   form.querySelector('.virtual-points').textContent = virtualSelectionSummary(points,subtotal,selection.length,count);
   form.querySelector('[value=farkle_virtual_continue]').disabled = !points;
   form.querySelector('[value=farkle_virtual_bank]').disabled = !points ||
@@ -233,7 +269,7 @@ function farklePlay() {
     <div class="farkle-turn">${accountAvatar(player.name,photo)}<div class="farkle-turn-info">
       <h2>${escape(player.name)} is ${playing ? 'playing' : 'up'}</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
       ${phase === 'normal' ? '' : `<p>${phase === 'tie' ? 'Tiebreak' : 'Final round'} · ${queue.length} ${queue.length === 1 ? 'turn' : 'turns'} left</p>`}
-      <strong>${subtotal.toLocaleString()} ${pendingBust ? 'forfeited' : 'at risk'}</strong>${!pendingBust && rolls.at(-1)?.hot ? ' <span class="lead-label">Hot dice · roll all six</span>' : ''}
+      <strong>${subtotal.toLocaleString()} ${pendingBust ? 'forfeited' : 'at risk'}</strong>${!pendingBust && rolls.at(-1)?.hot ? ' <span class="hot-dice-tag">✦ Hot Dice · all six</span>' : ''}
     </div></div>
     ${bustPanel}
     ${pendingBust ? '' : virtual ? virtualDiceEntry(game,canScore,subtotal) : canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
