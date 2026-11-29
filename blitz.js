@@ -757,6 +757,11 @@ passphraseDialog.addEventListener('close',() => {
 
 content.addEventListener('change', event => {
   const input = event.target;
+  const virtual = input.closest('form[data-action="farkle_virtual_turn"]');
+  if (virtual && input.name === 'kept') {
+    updateVirtualSelection(virtual,input);
+    return;
+  }
   const form = input.closest('form[data-action="photo"]');
   if (!form || input.name !== 'file') return;
   const file = input.files[0];
@@ -774,10 +779,7 @@ content.addEventListener('input', event => {
       drawProfilePhoto(form.querySelector('canvas'),edit);
     }
   }
-  if (form.dataset.action === 'farkle_virtual_turn') {
-    updateVirtualSelection(form,event.target);
-    return;
-  }
+  if (form.dataset.action === 'farkle_virtual_turn') return;
   if (form.dataset.action === 'farkle_turn' && event.target.name === 'hot' && event.target.checked) {
     celebrateHotDice('All six dice are available on the next roll.');
   }

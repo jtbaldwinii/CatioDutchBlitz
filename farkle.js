@@ -93,7 +93,7 @@ function farkleStandings(game) {
       const counts = completed ? farkleCounts(game,player.pos) : null;
       return `<li class="standing${leading ? ' leading' : ''}">
         <div class="standing-name">${playerProfileLink(player.account_id,player.name,completed)}
-        ${leading ? `<span class="lead-label">${completed ? 'Winner' : 'Leading'}</span>` : ''}</div>
+        ${completed && leading ? '<span class="lead-label">Winner</span>' : ''}</div>
         <strong class="standing-total">${player.score.toLocaleString()}</strong>
         ${completed ? `<span class="round-delta">${counts.hot} hot dice · ${counts.forfeited.toLocaleString()} forfeited</span>`
           : !player.opened ? '<span class="round-delta">Needs 500 to start</span>' : ''}
@@ -197,9 +197,11 @@ function savedVirtualDice(rolls) {
   return saved;
 }
 
-function virtualSelectionSummary(points, subtotal, selectedCount, diceCount) {
+function virtualSelectionSummary(points, subtotal, selectedCount, diceCount, minBank) {
   if (!points) return selectedCount ? 'Every selected die must score' : 'Select scoring dice';
-  return `${points.toLocaleString()} Selected, ${(subtotal+points).toLocaleString()} Total${selectedCount===diceCount ? ' · Hot dice' : ''}`;
+  const total = subtotal+points;
+  const remaining = minBank-total;
+  return `${points.toLocaleString()} Selected, ${total.toLocaleString()} Total${selectedCount===diceCount ? ' · Hot dice' : ''}${remaining > 0 ? ` · ${remaining.toLocaleString()} more to bank` : ''}`;
 }
 
 function virtualDiceEntry(game, canScore, subtotal, preview) {
@@ -239,7 +241,7 @@ function virtualDiceEntry(game, canScore, subtotal, preview) {
   return `<form class="farkle-entry virtual-entry" data-action="farkle_virtual_turn"
     data-game="${escape(game.id)}" data-version="${game.version}" data-draft="${escape(draft)}" data-subtotal="${subtotal}" data-min-bank="${needed}" data-saved="${saved.length}">
     ${board}
-    <p class="virtual-points" role="status">${dice ? virtualSelectionSummary(points,subtotal,selected.length,dice.length) : 'Roll to start'}</p>
+    <p class="virtual-points" role="status">${dice ? virtualSelectionSummary(points,subtotal,selected.length,dice.length,needed) : 'Roll to start'}</p>
     <div class="actions">${dice ? `<button class="primary" name="choice" value="farkle_virtual_continue" ${points ? '' : 'disabled'}>Roll again</button>
       <button name="choice" value="farkle_virtual_bank" ${points && subtotal+points>=needed ? '' : 'disabled'}>Bank</button><button class="secondary" name="choice" value="farkle_virtual_bust">Farkle</button>`
       : '<button class="primary" name="choice" value="farkle_virtual_roll">Roll six dice</button>'}</div>
@@ -261,11 +263,12 @@ function updateVirtualSelection(form, input) {
   const points = virtualDicePoints(order.map(index => Number(dice[Number(index)].dataset.face)));
   const count = dice.length;
   const subtotal = Number(form.dataset.subtotal);
+  const minBank = Number(form.dataset.minBank);
   if (points && order.length === count) celebrateHotDice('All six dice are available on the next roll.');
-  form.querySelector('.virtual-points').textContent = virtualSelectionSummary(points,subtotal,order.length,count);
+  form.querySelector('.virtual-points').textContent = virtualSelectionSummary(points,subtotal,order.length,count,minBank);
   form.querySelector('[value=farkle_virtual_continue]').disabled = !points;
   form.querySelector('[value=farkle_virtual_bank]').disabled = !points ||
-    subtotal+points < Number(form.dataset.minBank);
+    subtotal+points < minBank;
 }
 
 function lastFarkleTurn(board) {
@@ -273,8 +276,8 @@ function lastFarkleTurn(board) {
   if (!turn) return '';
   const name = escape(board.players[turn.player].name);
   const result = turn.farkle
-    ? `<strong>Farkled</strong>${turn.rolls.some(roll => roll.hot) ? ' after hot dice' : ''} · ${turn.forfeited.toLocaleString()} forfeited`
-    : `banked <strong>${turn.banked.toLocaleString()} points</strong>`;
+    ? `<strong class="farkle-last-outcome farkle-last-outcome-bust">Farkled</strong>${turn.rolls.some(roll => roll.hot) ? ' after hot dice' : ''} · ${turn.forfeited.toLocaleString()} forfeited`
+    : `banked <strong class="farkle-last-outcome">${turn.banked.toLocaleString()} points</strong>`;
   return `<p class="farkle-last-turn"><strong>Last turn</strong> · ${name} ${result}</p>`;
 }
 

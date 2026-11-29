@@ -231,6 +231,8 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
   background:#a32e2f;color:#fff;border-color:#a32e2f
 }
 .farkle-last-turn{margin:0;padding:7px 10px;border-radius:8px;background:#eee6d5;color:var(--teal);font-size:14px;overflow-wrap:anywhere}
+.farkle-last-outcome{display:inline-block;padding:1px 5px;border-radius:4px;background:#345c3c;color:#fff;font-weight:800}
+.farkle-last-outcome-bust{background:#a32e2f}
 
 @media(max-width:600px){
   main:has(.farkle-play){padding:10px 8px 30px}
