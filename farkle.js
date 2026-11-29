@@ -18,6 +18,7 @@ function farkleNewGame() {
   const choices = state.players.filter(player => player.status === 'approved');
   const options = choices.map(player => `<option value="${escape(player.id)}">${escape(player.name)} (@${escape(player.username)})</option>`).join('');
   return `<section><h2>New Farkle game</h2><form data-action="farkle_start">
+    <label>Dice type<select name="mode"><option value="physical">Physical dice</option><option value="virtual">Virtual dice</option></select></label>
     <fieldset class="farkle-roster"><legend>Players in turn order</legend>
       ${Array.from({length:8},(_,index) => `<div class="farkle-seat">
         <label>Seat ${index+1}<select name="seat${index}">
@@ -26,7 +27,6 @@ function farkleNewGame() {
         <label class="farkle-guest">Guest name<input name="guest${index}" maxlength="40"></label>
       </div>`).join('')}
     </fieldset>
-    <label>Dice<select name="mode"><option value="physical">Physical dice</option><option value="virtual">Virtual dice</option></select></label>
     <p>500 to get on the board. Final turns begin at 10,000.</p>
     <button class="primary">Start Farkle</button><p role="alert"></p>
   </form></section>`;
@@ -97,12 +97,14 @@ function farkleControl(label, action, game) {
 }
 
 const diePips = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+let lastVirtualRoll;
 
-function virtualDie(face, kind = '') {
+function virtualDie(face, kind = '', animate = false) {
   const pips = diePips[face];
-  return `<span class="virtual-die${kind === 'held' ? ' held-die' : ''}" data-face="${face}" ${kind === 'selectable'
+  return `<span class="virtual-die" data-face="${face}" ${kind === 'selectable'
     ? 'aria-hidden="true"' : `role="img" aria-label="${kind === 'held' ? 'Kept die,' : 'Rolled'} ${face}"`}>
-    ${Array.from({length:9},(_,index) => `<span class="${pips.includes(index) ? 'die-pip' : 'die-space'}" aria-hidden="true"></span>`).join('')}</span>`;
+    ${Array.from({length:9},(_,index) => `<span class="${pips.includes(index) ? 'die-pip' : 'die-space'}" aria-hidden="true"></span>`).join('')}
+    ${animate ? '<span class="die-reel" aria-hidden="true"><span>⚁<br>⚅<br>⚃<br>⚀<br>⚄<br>⚂</span></span>' : ''}</span>`;
 }
 
 function virtualDicePoints(dice) {
@@ -144,7 +146,16 @@ function virtualSelectionSummary(points, subtotal, selectedCount, diceCount) {
 }
 
 function virtualDiceEntry(game, canScore, subtotal) {
-  const {dice,players,current,rolls} = game.board;
+  const {dice,players,current,rolls,turns} = game.board;
+  const previous = lastVirtualRoll;
+  let animate = false;
+  if (dice && previous?.game === game.id && game.version > previous.version) {
+    const advancedTurn = turns.length > previous.turn;
+    const advancedRoll = turns.length === previous.turn &&
+      (rolls.length > previous.roll || (rolls.length === previous.roll && !previous.dice));
+    animate = advancedTurn || advancedRoll;
+  }
+  lastVirtualRoll = {game:game.id,version:game.version,turn:turns.length,roll:rolls.length,dice:Boolean(dice)};
   const held = heldVirtualDice(rolls);
   const heldView = held.length ? `<div class="virtual-kept"><strong>Kept · locked</strong>
     <div class="virtual-dice">${held.map(face => virtualDie(face,'held')).join('')}</div></div>` : '';
@@ -154,7 +165,7 @@ function virtualDiceEntry(game, canScore, subtotal) {
   const diceView = (dice ?? []).map((face,index) => {
     return canScore ? `<label class="virtual-die-choice">
       <input type="checkbox" name="kept" value="${index}" data-face="${face}" ${selected.includes(String(index)) ? 'checked' : ''}
-        aria-label="Die ${index+1}, ${face}">${virtualDie(face,'selectable')}</label>` : virtualDie(face);
+        aria-label="Die ${index+1}, ${face}">${virtualDie(face,'selectable',animate)}</label>` : virtualDie(face,'',animate);
   }).join('');
   if (!canScore) return `${heldView}<div class="virtual-dice">${diceView}</div><p>Waiting for the active player to choose dice.</p>`;
   const points = virtualDicePoints(selected.map(index => dice?.[Number(index)]));
@@ -207,6 +218,7 @@ function farklePlay() {
   const subtotal = rolls.reduce((points,roll) => points+roll.points,0);
   const virtual = game.board.mode === 'virtual';
   const pendingBust = game.board.pending_bust;
+  const playing = game.board.dice || rolls.length || pendingBust;
   const bustPanel = pendingBust ? `<div class="farkle-bust" aria-label="Farkle result">
     <h3>${escape(player.name)} Farkled</h3>
     ${pendingBust.faces ? `<div class="virtual-dice" aria-label="Failed roll">${pendingBust.faces.map(face => virtualDie(face)).join('')}</div>` : ''}
@@ -219,7 +231,7 @@ function farklePlay() {
     <div class="farkle-turn-area">
     ${lastFarkleTurn(game.board)}
     <div class="farkle-turn">${accountAvatar(player.name,photo)}<div class="farkle-turn-info">
-      <h2>${escape(player.name)} is up</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
+      <h2>${escape(player.name)} is ${playing ? 'playing' : 'up'}</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
       ${phase === 'normal' ? '' : `<p>${phase === 'tie' ? 'Tiebreak' : 'Final round'} · ${queue.length} ${queue.length === 1 ? 'turn' : 'turns'} left</p>`}
       <strong>${subtotal.toLocaleString()} ${pendingBust ? 'forfeited' : 'at risk'}</strong>${!pendingBust && rolls.at(-1)?.hot ? ' <span class="lead-label">Hot dice · roll all six</span>' : ''}
     </div></div>
