@@ -9,7 +9,7 @@ function shareRoster(gameType,id) {
     .find(item => item.id === id && item.status === 'completed');
   if (!game) return null;
   if (gameType === 'farkle') {
-    return {title:'Farkle',players:[...game.board.players].sort((a,b) => b.score-a.score)
+    return {title:'Farkle',highlights:farkleHighlights(game),players:[...game.board.players].sort((a,b) => b.score-a.score)
       .map(p => ({name:p.name,account:p.account_id,score:p.score,winner:farkleWon(game,p.pos)}))};
   }
   const last = roundStandings(game).at(-1);
@@ -140,17 +140,19 @@ function addPrintGrain(ctx,width,height) {
   ctx.restore();
 }
 
-function paintShareCard(canvas,data,photos) {
+function paintShareCard(canvas,data,photos,heading) {
   const winners = data.players.filter(player => player.winner).length;
   const heroHeight = 350;
   const rowHeight = 137;
   canvas.width = 900;
-  canvas.height = 251 + winners*heroHeight + (data.players.length-winners)*rowHeight;
+  const headingHeight = heading ? Math.round(900*heading.height/heading.width) : 220;
+  canvas.height = headingHeight+31+(data.highlights?.length ?? 0)*80 + winners*heroHeight + (data.players.length-winners)*rowHeight;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#f7ebd1';
   ctx.fillRect(0,0,canvas.width,canvas.height);
-  drawPosterHeading(ctx,data.title);
-  let y = 220;
+  if (heading) ctx.drawImage(heading,0,0,900,headingHeight);
+  else drawPosterHeading(ctx,data.title);
+  let y = headingHeight;
   for (const [index,player] of data.players.entries()) {
     if (player.winner) {
       ctx.fillStyle = '#124b43';
@@ -179,6 +181,12 @@ function paintShareCard(canvas,data,photos) {
       y += rowHeight;
     }
   }
+  ctx.textAlign = 'left';
+  for (const highlight of data.highlights ?? []) {
+    drawShareText(ctx,highlight.label,44,y+27,812,24,'#a24724');
+    drawShareText(ctx,highlight.text,44,y+63,812,32,'#174740');
+    y += 80;
+  }
   addPrintGrain(ctx,canvas.width,canvas.height);
 }
 
@@ -202,9 +210,15 @@ async function prepareShareCard() {
       img.src = 'data:image/jpeg;base64,'+photo;
       try { await img.decode(); return img; } catch { return null; }
     }));
+    let heading;
+    if (data.title === 'Farkle') {
+      heading = new Image();
+      heading.src = 'farkle-heading.jpg';
+      await heading.decode();
+    }
     if (shareData !== data || data.revision !== revision) return;
     const canvas = byId('result-card-canvas');
-    paintShareCard(canvas,data,photos);
+    paintShareCard(canvas,data,photos,heading);
     const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/png'));
     if (shareData !== data || data.revision !== revision) return;
     if (!blob) throw Error('Could not render the result card.');

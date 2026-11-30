@@ -271,3 +271,5 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
   .virtual-entry .actions{gap:4px}
   .virtual-entry .actions button{margin:0;padding:4px 8px;min-height:44px}
 }
+
+.farkle-heading{display:block;width:100%;height:auto;margin:0 0 12px;border-radius:10px}

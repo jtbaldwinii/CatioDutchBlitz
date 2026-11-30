@@ -53,7 +53,7 @@ function farkleNewGame() {
   const choices = state.players.filter(player => player.status === 'approved');
   const options = choices.map(player => `<option value="${escape(player.id)}">${escape(player.name)} (@${escape(player.username)})</option>`).join('');
   return `<section><h2>New Farkle game</h2><form data-action="farkle_start">
-    <label>Dice type<select name="mode"><option value="physical">Physical dice</option><option value="virtual">Virtual dice</option></select></label>
+    <label>Dice type<select name="mode"><option value="physical">Physical dice</option><option value="virtual" selected>Virtual dice</option></select></label>
     <fieldset class="farkle-roster"><legend>Players in turn order</legend>
       ${Array.from({length:8},(_,index) => `<div class="farkle-seat">
         <label>Seat ${index+1}<select name="seat${index}">
@@ -112,16 +112,46 @@ function farkleTurnHistory(game) {
     </div>`).join('')}</details>`;
 }
 
+function farkleHighlights(game) {
+  const records = [
+    {label:'Biggest bank',value:0,names:[]},
+    {label:'Costliest Farkle',value:0,names:[]},
+    {label:'Longest Hot Dice streak',value:0,names:[]},
+  ];
+  for (const turn of game.board.turns) {
+    let streak = 0, longest = 0;
+    for (const roll of turn.rolls) {
+      streak = roll.hot ? streak+1 : 0;
+      longest = Math.max(longest,streak);
+    }
+    const name = game.board.players[turn.player].name;
+    [turn.banked,turn.forfeited,longest].forEach((value,index) => {
+      const record = records[index];
+      if (!value || value < record.value) return;
+      if (value > record.value) record.names = [];
+      record.value = value;
+      if (!record.names.includes(name)) record.names.push(name);
+    });
+  }
+  return records.filter(record => record.value).map(record => ({
+    label:record.label, text:record.names.join(' & ')+' · '+record.value.toLocaleString()+
+      (record === records[2] ? (record.value === 1 ? ' roll' : ' rolls') : ' points')
+  }));
+}
+
 function farkleResult(game, current = false) {
   const host = game.host_id === state.me.id || state.me.admin;
   const winners = game.board.players.filter(player => farkleWon(game,player.pos));
   const result = winners.length > 1 ? `${winners.map(player => escape(player.name)).join(' &amp; ')} tie for the win`
     : `${escape(winners[0]?.name ?? 'Player')} wins Farkle`;
-  return `<section class="history-game"><h2>${result}</h2>
+  const highlights = farkleHighlights(game);
+  return `<section class="history-game"><img class="farkle-heading" src="farkle-heading.jpg" alt="Catio Resort Farkle"><h2>${result}</h2>
     ${game.board.finished_early ? '<p class="muted">Finished early</p>' : ''}
-    ${gameTiming(game)}${farkleStandings(game)}${farkleTurnHistory(game)}
+    ${gameTiming(game)}${farkleStandings(game)}
+    ${highlights.map(h => `<p><strong>${h.label}</strong> · ${escape(h.text)}</p>`).join('')}
+    ${farkleTurnHistory(game)}
     <div class="actions">${resultShareButton('farkle',game.id)}
-      ${current ? actionButton('Done','dismiss_farkle') : ''}
+      ${current ? playAgainButton('farkle',game) : ''} ${current ? actionButton('Done','dismiss_farkle') : ''}
       ${host && !current ? farkleControl('Delete game','farkle_delete',game) : ''}
       ${host && game.can_undo && !state.farkle_games.some(g => g.status === 'active') ? farkleControl('Undo final action','farkle_undo',game) : ''}
     </div></section>`;

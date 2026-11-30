@@ -30,6 +30,7 @@ let busy = false;
 let pendingRead;
 let displayed;
 const drafts = new Map();
+const rematches = new Map();
 const photoEdits = new WeakMap();
 const viewedGameKey = 'catio-blitz-viewed-game';
 const deckPacks = {
@@ -124,6 +125,7 @@ function clearSession() {
   sessionStorage.removeItem(farkleViewedKey);
   if (shareDialog.open) shareDialog.close();
   drafts.clear();
+  rematches.clear();
   byId('sync').textContent = '';
   authPage = 'login';
   render();
@@ -313,12 +315,42 @@ function gameTiming(game) {
   </p>`;
 }
 
+function playAgainButton(type,game) {
+  const games = type === 'blitz' ? state.games : state.farkle_games;
+  return games.some(item => item.status === 'active') ? '' :
+    actionButton('Play again','rematch',`data-game-type="${type}" data-id="${escape(game.id)}"`);
+}
+
+function fillRematchForm(form,game) {
+  if (form.dataset.action === 'farkle_start') {
+    const players = game.board.players;
+    form.elements.mode.value = game.board.mode ?? 'physical';
+    players.forEach((_,index) => {
+      const player = players[(index+1)%players.length];
+      const seat = form.elements['seat'+index];
+      seat.value = player.account_id ?? 'guest';
+      if (seat.selectedIndex < 0) seat.value = '';
+      form.elements['guest'+index].value = player.account_id ? '' : player.name;
+    });
+  } else {
+    for (const input of form.querySelectorAll('[name=players]')) {
+      input.checked = game.participants.some(player => player.player_id === input.value);
+    }
+    form.elements.guests.value = game.participants.filter(player => !player.player_id).map(player => player.display_name).join(', ');
+    form.elements.target.value = game.target;
+    form.elements.blitz_penalty.value = game.blitz_penalty ?? 2;
+    for (const input of form.querySelectorAll('[name=deck_packs]')) {
+      input.checked = (game.deck_packs ?? ['green']).includes(input.value);
+    }
+  }
+}
+
 function play() {
   const finished = state.games.find(game => game.id === sessionStorage.getItem(viewedGameKey) && game.status === 'completed');
   if (finished) {
     const results = roundStandings(finished);
     return `<section><h2>Game complete</h2>${gameTiming(finished)}${standings(finished,results.at(-1),true)}${rounds(finished,results)}
-      ${resultShareButton('blitz',finished.id)} ${actionButton('Done','dismiss_result')}</section>`;
+      ${playAgainButton('blitz',finished)} ${resultShareButton('blitz',finished.id)} ${actionButton('Done','dismiss_result')}</section>`;
   }
   const game = state.games.find(game => game.status === 'active');
   if (!game) {
@@ -565,6 +597,8 @@ function render() {
   const farkleNav = page === 'Farkle' || page === 'FarkleHistory'
     ? `<div class="actions farkle-nav">${actionButton('Farkle play','page','data-page="Farkle"')}${actionButton('Farkle history','page','data-page="FarkleHistory"')}</div>` : '';
   content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  const setup = content.querySelector('form[data-action=start],form[data-action=farkle_start]');
+  if (setup && rematches.has(setup.dataset.action)) fillRematchForm(setup,rematches.get(setup.dataset.action));
 }
 
 async function mutate(action, data, form) {
@@ -579,6 +613,7 @@ async function mutate(action, data, form) {
     if (pendingRead) await pendingRead.catch(() => {});
     if (action === 'photo') data = {photo:form ? saveProfileCrop(form) : null};
     const result = await rpc(action,data);
+    rematches.delete(action);
     if (form === passphraseForm) passphraseDialog.close();
     if (action === 'login') {
       token = result.token;
@@ -630,6 +665,17 @@ document.addEventListener('click', event => {
   }
   if (action === 'share_results') {
     openShareResults(button.dataset.gameType,id);
+    return;
+  }
+  if (action === 'rematch') {
+    const blitz = button.dataset.gameType === 'blitz';
+    const games = blitz ? state.games : state.farkle_games;
+    const game = games.find(item => item.id === id && item.status === 'completed');
+    if (!game || games.some(item => item.status === 'active')) return;
+    rematches.set(blitz ? 'start' : 'farkle_start',game);
+    sessionStorage.removeItem(blitz ? viewedGameKey : farkleViewedKey);
+    page = blitz ? 'Play' : 'Farkle';
+    render();
     return;
   }
   if (action === 'dismiss_farkle') {
@@ -852,6 +898,18 @@ content.addEventListener('submit', event => {
     data.players.push(...data.guests.split(',').map(name => name.trim()).filter(Boolean).map(name => ({name})));
     delete data.guests;
     data.deck_packs = values.getAll('deck_packs');
+    const source = rematches.get('start');
+    if (source) {
+      const decks = gameDecks({deck_packs:data.deck_packs});
+      for (const player of data.players) {
+        const previous = source.participants.find(p => player.id ? p.player_id === player.id :
+          !p.player_id && p.display_name === player.name);
+        if (previous && decks.includes(previous.deck_color+'-'+previous.deck_symbol)) {
+          player.color = previous.deck_color;
+          player.symbol = previous.deck_symbol;
+        }
+      }
+    }
   }
   if (action === 'score') {
     const {game,round,player} = form.dataset;
