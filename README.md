@@ -7,3 +7,7 @@ Players register with a reusable invitation code issued by a site administrator 
 The configured Supabase project keeps player data in `blitz_v2`. The browser calls `public.catio_v2` with the publishable key and its game session token. It checks for changes every three seconds while the tab is visible. The migration in `supabase/v2-release.sql` extends the preexisting v2 scoring and account schema. Run `supabase/functional-test.sql` against that project to exercise account and scoring rules inside a rolled-back transaction.
 
 The game room includes Farkle alongside Dutch Blitz. Farkle records scoring rolls, hot dice, banked turns, and forfeited points. The server enforces the 500-point opening minimum, the 10,000-point final round, and extra rounds for tied leaders. Both games offer a shareable PNG result card, with optional profile photos. No messages are sent automatically.
+
+## Technical documentation
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the living system architecture and [AGENTS.md](AGENTS.md) for documentation maintenance requirements.
