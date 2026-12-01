@@ -117,7 +117,7 @@ Completed results are aggregated per registered player and game type. Tied wins 
 
 - Verify opt-in Farkle push with two signed-in players on installed phones, including notification taps, opt-out, and physical-device coverage.
 - Reconcile the repository SQL with the live Supabase migration history for a reproducible rebuild. The live migration ledger starts with the initial schema and includes later Farkle and rematch changes. The repository contains incremental SQL and a functional test.
-- Verify production backup coverage, retention, restore procedures, and monitoring. Capture the steps once tested.
+- Set up off-site daily encrypted exports and verify a recovery drill. The Free project has no Supabase scheduled backups. See [database backup operations](DATABASE_BACKUPS.md).
 - Review current RPC authorization coverage and concurrent scoring tests in an isolated environment. The architecture review inspected live definitions and metadata without exercising production writes.
 
 ## 10. Decision log
