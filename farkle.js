@@ -450,9 +450,7 @@ function playerScoringReview(matches) {
     <p>Bank comparisons use the final roll. Keeping fewer points on a reroll can leave more dice to throw.</p></section>`;
 }
 
-function farkleGameStats() {
-  const games = state.farkle_games.filter(g => g.status === 'completed' && g.board.mode === 'virtual');
-  const scenarios = [
+const scoringScenarios = [
     ['At least one 1',1,r => r.faces.includes(1)],['At least one 5',1,r => r.faces.includes(5)],
     ['Three or more of a kind',3,r => r.max >= 3],['Four or more of a kind',4,r => r.max >= 4],
     ['Five or more of a kind',5,r => r.max >= 5],['Six of a kind',6,r => r.max === 6],
@@ -460,14 +458,48 @@ function farkleGameStats() {
     ['Two triplets',6,r => r.shape === '33'],['Straight',6,r => r.shape === '111111'],
     ['Hot Dice available',1,r => virtualDicePoints(r.faces) > 0],
     ['No scoring dice',1,r => bestRollScore(r.faces) === 0],
-  ].map(([label,min,test]) => ({label,min,test,hits:0,eligible:0}));
+  ].map(([label,min,test]) => ({label,min,test}));
+
+function rollPattern(faces) {
+  const counts = Array(6).fill(0);
+  for (const face of faces) counts[face-1]++;
+  return {faces,max:Math.max(...counts),shape:counts.filter(Boolean).sort().join('')};
+}
+
+let fairRates;
+function fairScenarioRates() {
+  if (fairRates) return fairRates;
+  const rates = scoringScenarios.map(() => Array(7).fill(0));
+  // Count sorted hands once, weighted by the number of distinct orderings.
+  function visit(hand,ways,repeat) {
+    const size = hand.length;
+    const pattern = rollPattern(hand);
+    scoringScenarios.forEach((row,i) => {
+      if (size >= row.min && row.test(pattern)) rates[i][size] += ways;
+    });
+    if (size === 6) return;
+    const last = hand.at(-1);
+    for (let face = last ?? 1; face <= 6; face++) {
+      const copies = face === last ? repeat+1 : 1;
+      visit([...hand,face],ways*(size+1)/copies,copies);
+    }
+  }
+  visit([],1,0);
+  fairRates = rates.map(row => row.map((hits,size) => hits/6**size));
+  return fairRates;
+}
+
+function farkleGameStats() {
+  const games = state.farkle_games.filter(g => g.status === 'completed' && g.board.mode === 'virtual');
+  const scenarios = scoringScenarios.map(row => ({...row,hits:0,eligible:0}));
+  const sizes = Array(7).fill(0);
+  const rates = fairScenarioRates();
   let rolls = 0;
   for (const game of games) for (const turn of game.board.turns) for (const roll of turn.rolls) {
     if (!recordedFaces(roll)) continue;
     rolls++;
-    const counts = Array(6).fill(0);
-    for (const face of roll.faces) counts[face-1]++;
-    const pattern = {faces:roll.faces,max:Math.max(...counts),shape:counts.filter(Boolean).sort().join('')};
+    sizes[roll.faces.length]++;
+    const pattern = rollPattern(roll.faces);
     for (const row of scenarios) {
       if (roll.faces.length < row.min) continue;
       row.eligible++;
@@ -475,9 +507,13 @@ function farkleGameStats() {
     }
   }
   return `<section><h2>Farkle game stats</h2><p>${games.length} completed virtual games · ${rolls.toLocaleString()} recorded rolls</p>
-    ${rolls ? `<p>Each rate uses rolls with enough dice for that combination. A roll can count in multiple rows.</p>
-    <table><thead><tr><th>Scenario</th><th>Hits / eligible rolls</th><th>Rate</th></tr></thead><tbody>${scenarios.map(row =>
-      `<tr><th scope="row">${row.label}</th><td>${row.hits.toLocaleString()} / ${row.eligible.toLocaleString()}</td><td>${row.eligible ? (100*row.hits/row.eligible).toFixed(1)+'%' : '—'}</td></tr>`).join('')}</tbody></table>` : '<p>Play a virtual game to see roll frequencies.</p>'}</section>`;
+    <p>Fair odds use your mix of eligible roll sizes and the current house rules. A roll can count in multiple rows.</p>
+    <table><thead><tr><th>Scenario</th><th>Hits / eligible</th><th>Actual</th><th>Fair odds</th></tr></thead><tbody>${scenarios.map((row,i) => {
+      const expected = rates[i].reduce((sum,rate,size) => sum+rate*sizes[size],0);
+      const fair = row.eligible ? expected/row.eligible : row.min === 6 ? rates[i][6] : null;
+      return `<tr><th scope="row">${row.label}</th><td>${row.hits.toLocaleString()} / ${row.eligible.toLocaleString()}</td>
+        <td>${row.eligible ? (100*row.hits/row.eligible).toFixed(2)+'%' : '—'}</td><td>${fair === null ? '—' : (100*fair).toFixed(2)+'%'}</td></tr>`;
+    }).join('')}</tbody></table></section>`;
 }
 
 function farkleProfileStats(id, blitzStats) {
