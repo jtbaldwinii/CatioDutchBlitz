@@ -9,6 +9,14 @@ const achievements = {
   comeback:['Comeback Kid','Come from behind on your final turn or round to win.'],
 };
 
+function achievementArt(badge) {
+  return 'achievement-art/' + badge + '.jpg';
+}
+
+function achievementImage(badge) {
+  return `<img class="achievement-art" src="${achievementArt(badge)}" width="48" height="48" alt="" decoding="async">`;
+}
+
 // Historical earnings count immediately. The first subsequent earning also celebrates.
 const awardLaunch = Date.parse('2026-12-01T02:03:02Z');
 const launchTurns = {'82d8b841-1475-4f94-8636-6ee7afd5734c':[5,2]};
@@ -98,7 +106,7 @@ function updateAwards(room,previous) {
   const fresh = events.filter(e => e.announce && !old.has(e.key) && e.type === (page === 'Play' ? 'blitz' : 'farkle'));
   if (!fresh.length) return;
   const region = byId('award-announcement');
-  region.innerHTML = fresh.map(e => `<div><b>★ ${achievements[e.badge][0]}</b><br>${escape(e.name)}</div>`).join('');
+  region.innerHTML = fresh.map(e => `<div class="achievement-celebration">${achievementImage(e.badge)}<span><b>${achievements[e.badge][0]}</b><br>${escape(e.name)}</span></div>`).join('');
   clearTimeout(awardTimer);
   awardTimer = setTimeout(() => region.replaceChildren(),3500);
 }
@@ -106,11 +114,19 @@ function updateAwards(room,previous) {
 function profileAwards(id) {
   const counts = new Map();
   for (const e of awardEvents) if (e.account === id) counts.set(e.badge,(counts.get(e.badge) || 0)+1);
-  return `<section><h2>Achievements</h2>${counts.size ? `<dl class="player-stats">${[...counts].map(([badge,count]) =>
-    `<div><dt>${achievements[badge][0]}</dt><dd>×${count}</dd><span>${achievements[badge][1]}</span></div>`).join('')}</dl>` : '<p>No achievements earned yet.</p>'}</section>`;
+  return `<section><h2>Achievements</h2>${counts.size ? `<ul class="achievement-list">${[...counts].map(([badge,count]) =>
+    `<li>${achievementImage(badge)}<span><strong>${achievements[badge][0]}</strong> <span class="achievement-count">×${count}</span><span class="achievement-description">${achievements[badge][1]}</span></span></li>`).join('')}</ul>` : '<p>No achievements earned yet.</p>'}</section>`;
 }
 
 function summaryAwards(id) {
   const events = awardEvents.filter(e => e.game === id && (e.first || e.announce));
-  return events.map(e => ({label:'Achievement · '+achievements[e.badge][0],text:e.name}));
+  return events.map(e => ({badge:e.badge,label:'Achievement · '+achievements[e.badge][0],text:e.name}));
+}
+
+function resultAchievements(id) {
+ const awards = summaryAwards(id);
+ if (!awards.length) return '';
+ return `<section class="game-achievements"><h3>Achievements</h3><ul class="achievement-list">
+   ${awards.map(award => `<li>${achievementImage(award.badge)}<span><strong>${achievements[award.badge][0]}</strong><br>${escape(award.text)}</span></li>`).join('')}
+   </ul></section>`;
 }

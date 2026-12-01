@@ -277,3 +277,12 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 #award-announcement{position:fixed;z-index:12;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(90%,380px);pointer-events:none;text-align:center}
 #award-announcement div{background:var(--teal);color:var(--cream);border:2px solid var(--gold);border-radius:14px;padding:12px;margin-top:4px;box-shadow:0 4px 18px #0003}
 #award-announcement b{color:#ffdb82;font-size:1.15rem}
+
+.achievement-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;padding:0;list-style:none}
+.achievement-list>li{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:10px}
+.achievement-list strong{font-weight:750;color:var(--teal)}
+.achievement-description{display:block;margin-top:2px;font-size:.88rem}
+.achievement-count{color:#66563c;font-variant-numeric:tabular-nums}
+.achievement-art{flex:0 0 48px;width:48px;height:48px;object-fit:cover;border-radius:8px;background:#f7ebd1}
+#award-announcement .achievement-celebration{display:flex;gap:12px;align-items:center;text-align:left}
+.game-achievements{margin:12px 0}

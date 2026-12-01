@@ -26,6 +26,7 @@ def build(destination):
     destination.mkdir(parents=True, exist_ok=False)
     for name in APP_ASSETS:
         shutil.copyfile(ROOT / name, destination / name)
+    shutil.copytree(ROOT / "achievement-art", destination / "achievement-art")
     shutil.copytree(ROOT / "pwa", destination, dirs_exist_ok=True)
 
     shell = (ROOT / "index.html").read_text(encoding="utf-8")

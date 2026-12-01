@@ -140,7 +140,7 @@ function addPrintGrain(ctx,width,height) {
   ctx.restore();
 }
 
-function paintShareCard(canvas,data,photos,heading) {
+function paintShareCard(canvas,data,photos,heading,awardArt = new Map()) {
   const winners = data.players.filter(player => player.winner).length;
   const heroHeight = 350;
   const rowHeight = 137;
@@ -183,8 +183,11 @@ function paintShareCard(canvas,data,photos,heading) {
   }
   ctx.textAlign = 'left';
   for (const highlight of data.highlights ?? []) {
-    drawShareText(ctx,highlight.label,44,y+27,812,24,'#a24724');
-    drawShareText(ctx,highlight.text,44,y+63,812,32,'#174740');
+    const image = awardArt.get(highlight.badge);
+    const textX = image ? 122 : 44;
+    if (image) ctx.drawImage(image,44,y+8,58,58);
+    drawShareText(ctx,highlight.label,textX,y+27,856-textX,24,'#a24724');
+    drawShareText(ctx,highlight.text,textX,y+63,856-textX,32,'#174740');
     y += 80;
   }
   addPrintGrain(ctx,canvas.width,canvas.height);
@@ -210,6 +213,12 @@ async function prepareShareCard() {
       img.src = 'data:image/jpeg;base64,'+photo;
       try { await img.decode(); return img; } catch { return null; }
     }));
+    const badges = new Set((data.highlights ?? []).map(highlight => highlight.badge).filter(Boolean));
+    const awardArt = new Map(await Promise.all([...badges].map(async badge => {
+      const image = new Image();
+      image.src = achievementArt(badge);
+      try { await image.decode(); return [badge,image]; } catch { return [badge,null]; }
+    })));
     let heading;
     if (data.title === 'Farkle') {
       heading = new Image();
@@ -218,7 +227,7 @@ async function prepareShareCard() {
     }
     if (shareData !== data || data.revision !== revision) return;
     const canvas = byId('result-card-canvas');
-    paintShareCard(canvas,data,photos,heading);
+    paintShareCard(canvas,data,photos,heading,awardArt);
     const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/png'));
     if (shareData !== data || data.revision !== revision) return;
     if (!blob) throw Error('Could not render the result card.');

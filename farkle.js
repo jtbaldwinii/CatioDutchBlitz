@@ -149,6 +149,7 @@ function farkleResult(game, current = false) {
     ${game.board.finished_early ? '<p class="muted">Finished early</p>' : ''}
     ${gameTiming(game)}${farkleStandings(game)}
     ${highlights.map(h => `<p><strong>${h.label}</strong> · ${escape(h.text)}</p>`).join('')}
+    ${resultAchievements(game.id)}
     ${farkleTurnHistory(game)}
     <div class="actions">${resultShareButton('farkle',game.id)}
       ${current ? playAgainButton('farkle',game) : ''} ${current ? actionButton('Done','dismiss_farkle') : ''}

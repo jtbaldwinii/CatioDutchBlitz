@@ -438,6 +438,7 @@ function play() {
   if (finished) {
     const results = roundStandings(finished);
     return `<section><h2>Game complete</h2>${gameTiming(finished)}${standings(finished,results.at(-1),true)}${rounds(finished,results)}
+      ${resultAchievements(finished.id)}
       ${playAgainButton('blitz',finished)} ${resultShareButton('blitz',finished.id)} ${actionButton('Done','dismiss_result')}</section>`;
   }
   const game = state.games.find(game => game.status === 'active');
@@ -536,6 +537,7 @@ function history(leaderboard) {
       const admin = state.me.admin || game.host_id === state.me.id;
       return `<article class="card history-game">${gameTiming(game)}
         ${standings(game,last,true)}${rounds(game,results)}
+        ${resultAchievements(game.id)}
         ${last ? resultShareButton('blitz',game.id) : ''}
         ${admin ? `<div class="actions">
           ${!active && last ? actionButton('Reopen final round','reopen',`data-id="${game.id}"`) : ''}
