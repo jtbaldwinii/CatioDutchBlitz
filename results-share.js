@@ -9,12 +9,12 @@ function shareRoster(gameType,id) {
     .find(item => item.id === id && item.status === 'completed');
   if (!game) return null;
   if (gameType === 'farkle') {
-    return {title:'Farkle',highlights:farkleHighlights(game),players:[...game.board.players].sort((a,b) => b.score-a.score)
+    return {title:'Farkle',highlights:[...farkleHighlights(game),...summaryAwards(id)],players:[...game.board.players].sort((a,b) => b.score-a.score)
       .map(p => ({name:p.name,account:p.account_id,score:p.score,winner:farkleWon(game,p.pos)}))};
   }
   const last = roundStandings(game).at(-1);
   if (!last) return null;
-  return {title:'Dutch Blitz',players:last.ranked.map(p => ({
+  return {title:'Dutch Blitz',highlights:summaryAwards(id),players:last.ranked.map(p => ({
     name:p.display_name,account:p.player_id,score:last.totals.get(p.id),winner:last.leaders.includes(p),
   }))};
 }

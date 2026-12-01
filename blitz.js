@@ -126,6 +126,8 @@ function clearSession() {
   if (shareDialog.open) shareDialog.close();
   drafts.clear();
   rematches.clear();
+  awardEvents = [];
+  byId('award-announcement').replaceChildren();
   byId('sync').textContent = '';
   authPage = 'login';
   render();
@@ -147,6 +149,7 @@ async function sync(force = false) {
     trackFarkle(next.farkle_games);
     routeLinkedGame(next);
     if (page === 'Farkle' && !document.hidden) announceSavedHotDice(state?.farkle_games,next.farkle_games);
+    if (!state || JSON.stringify(next.games) !== JSON.stringify(state.games) || JSON.stringify(next.farkle_games) !== JSON.stringify(state.farkle_games)) updateAwards(next,state);
     state = next;
     byId('sync').textContent = 'Synced';
     if (force || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus, select:focus'))) {
@@ -539,7 +542,7 @@ function profile() {
   const heading = `<section class="panel"><h2>${accountAvatar(account.name,account.photo)}${escape(account.name)}</h2>
     <p>@${escape(account.username)}</p>${back}</section>`;
   const blitz = completedPlayerStats(state.games.filter(game => game.status === 'completed')).get(account.id);
-  const stats = farkleProfileStats(account.id,blitz) + profileStats(account);
+  const stats = profileAwards(account.id) + farkleProfileStats(account.id,blitz) + profileStats(account);
   if (!mine) return heading + stats;
   const others = state.players.filter(player => player.status === 'approved' && player.id !== account.id);
   const directory = others.length ? `<section class="panel"><h2>Players</h2><ul class="player-directory">
