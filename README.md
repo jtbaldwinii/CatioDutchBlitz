@@ -14,6 +14,8 @@ Open [games.catioresort.com](https://games.catioresort.com) on your phone. On iP
 
 In Catio Games, select **Remember this device** when you sign in to stay signed in for up to seven days. Administrator sign-ins remain limited to eight hours. Use **Sign out** to remove the saved session. Sensitive actions still require confirmation.
 
+In an active game, **Game readiness** shows who has opened the game and who marked themselves ready. The host can use **Notify players to join** to send an invitation to rostered players who enabled app notifications. Guests are managed by the host.
+
 ## Technical documentation
 
 See [the living technical architecture](docs/ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) for documentation maintenance requirements.

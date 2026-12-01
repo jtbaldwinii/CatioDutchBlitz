@@ -337,6 +337,7 @@ function farklePlay() {
       : '<p>Waiting for the active player or host to continue.</p>'}
   </div>` : '';
   return `<section class="farkle-play">
+    ${gameReadiness('farkle',game)}
     ${farkleStandings(game)}
     <div class="farkle-turn-area">
     ${lastFarkleTurn(game.board)}

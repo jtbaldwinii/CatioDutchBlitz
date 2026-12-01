@@ -44,6 +44,12 @@ Production delivery uses a 15-second Supabase Cron schedule to check for queued 
 
 See the [rollout steps](../supabase/functions/farkle-turn-push/README.md) for provisioning, expiry, limitations, and verification.
 
+### Player presence and game readiness
+
+Both games use the same game-scoped presence RPC. A rostered player’s visible game view sends a heartbeat about every 12 seconds. After 45 seconds without a heartbeat, the roster shows that player as away. Guests are shown separately and the host can continue play regardless of readiness. Only the host or current roster can read the roster state. A player can mark themselves ready while viewing the game.
+
+The host can announce readiness once per active game. The existing push dispatcher claims the announcement and delivers it to eligible opted-in rostered accounts other than the host. The service worker opens the specific game. Pending alerts expire after two minutes and completed or deleted games are excluded from delivery. Presence rows are cleared when the game ends. A signed-in lobby heartbeat lets eligible roster views mark a player online elsewhere. The database retains only the latest room heartbeat for each account. The roster displays an all-ready status without an extra push.
+
 ## 3. Frontend components
 | File | Responsibility |
 |---|---|

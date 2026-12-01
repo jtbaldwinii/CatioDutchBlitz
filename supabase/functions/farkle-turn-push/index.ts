@@ -10,6 +10,7 @@ const endpointPattern = /^https:\/\/(fcm\.googleapis\.com|web\.push\.apple\.com|
 
 interface Delivery {
   game_id?: string;
+  game_type?: 'blitz' | 'farkle';
   version?: number;
   endpoint: string;
   p256dh: string;
@@ -39,23 +40,26 @@ Deno.serve(async (request) => {
   }
   if (!publicKey || !privateKey) return new Response(null, { status: 503 });
   try {
-    const [turns, tests]: Delivery[][] = (await Promise.all([
+    const [turns, tests, ready]: Delivery[][] = (await Promise.all([
       rpc("catio_claim_turn_push"),
       rpc("catio_claim_turn_push_tests"),
+      rpc("catio_claim_game_ready"),
     ])).map(body => JSON.parse(body));
-    const deliveries = [...turns, ...tests];
+    const deliveries = [...turns, ...tests, ...ready];
     const delivered = await Promise.allSettled(deliveries.map(async (delivery) => {
       if (!endpointPattern.test(delivery.endpoint)) throw new Error("Unexpected push endpoint");
       const subscription = {
         endpoint: delivery.endpoint,
         keys: { p256dh: delivery.p256dh, auth: delivery.auth_key },
       };
-      const message = JSON.stringify(delivery.game_id
+      const message = JSON.stringify(delivery.game_type
+        ? { ready: true, kind: delivery.game_type, game: delivery.game_id }
+        : delivery.game_id
         ? { game: delivery.game_id, version: delivery.version }
         : { test: true });
       try {
         await webpush.sendNotification(subscription, message, {
-          TTL: 30,
+          TTL: delivery.game_type ? 90 : 30,
           timeout: 6500,
           vapidDetails: { subject, publicKey, privateKey },
         });
@@ -73,7 +77,7 @@ Deno.serve(async (request) => {
     const failures = delivered.filter(result => result.status === "rejected").length;
     if (failures) console.warn("Turn push deliveries failed:", failures);
     const removed = delivered.filter(result => result.status === "fulfilled" && result.value === "removed").length;
-    return Response.json({ claimed: deliveries.length, tests: tests.length, accepted: deliveries.length - failures - removed, removed, failures });
+    return Response.json({ claimed: deliveries.length, tests: tests.length, ready: ready.length, accepted: deliveries.length - failures - removed, removed, failures });
   } catch {
     console.error("Could not process the turn notification queue");
     return new Response(null, { status: 503 });

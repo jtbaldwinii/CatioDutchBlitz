@@ -104,12 +104,13 @@ function routeLinkedGame(next) {
 
 async function rpc(action, data = {}) {
   const pushAction = action.startsWith('turn_push_');
+  const readiness = action.startsWith('game_presence_');
   const rememberedLogin = action === 'login' && data.remember_device === true;
-  const endpoint = rememberedLogin ? 'catio_remembered_login' : pushAction ? 'catio_turn_push' : action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
+  const endpoint = rememberedLogin ? 'catio_remembered_login' : readiness ? 'catio_game_presence' : pushAction ? 'catio_turn_push' : action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify(rememberedLogin ? {data} : { action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : pushAction ? action.slice('turn_push_'.length) : action, data:action === 'state' ? undefined : data, session_token:token }),
+    body: JSON.stringify(rememberedLogin ? {data} : { action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : pushAction ? action.slice('turn_push_'.length) : readiness ? action.slice('game_presence_'.length) : action, data:action === 'state' ? undefined : data, session_token:token }),
     signal: AbortSignal.timeout(12000),
     cache: 'no-store',
   });
@@ -358,6 +359,80 @@ function fillRematchForm(form,game) {
   }
 }
 
+function gameReadiness(kind,game) {
+  if (game.status !== 'active') return '';
+  const players = readinessRoster(kind,game);
+  if (game.host_id !== state.me.id && !players.some(player => player.id === state.me.id)) return '';
+  return `<section class="panel" data-game-readiness data-kind="${kind}" data-game="${escape(game.id)}">
+    <h3>Game readiness</h3><div data-readiness-content><p>Checking who’s here…</p></div></section>`;
+}
+
+function readinessRoster(kind,game) {
+  return kind === 'blitz'
+    ? game.participants.map(player => ({id:player.player_id,name:player.display_name}))
+    : game.board.players.map(player => ({id:player.account_id,name:player.name}));
+}
+
+let readinessPending = false;
+
+async function refreshReadiness(action = 'heartbeat', ready = false) {
+  const panel = content.querySelector('[data-game-readiness]');
+  if (!token || !state || document.hidden || readinessPending) return;
+  if (!panel) {
+    if (action === 'heartbeat') {
+      readinessPending = true;
+      try { await rpc('game_presence_lobby'); } catch { /* Game sync handles sign-in and connection errors. */ }
+      finally { readinessPending = false; }
+    }
+    return;
+  }
+  const {kind,game:id} = panel.dataset;
+  const game = (kind === 'blitz' ? state.games : state.farkle_games).find(item => item.id === id);
+  const session = token;
+  readinessPending = true;
+  try {
+    const result = await rpc('game_presence_' + action,{kind,game:id,ready});
+    if (session !== token || !panel.isConnected || !game) return;
+    const body = panel.querySelector('[data-readiness-content]');
+    if (!result.available) {
+      body.textContent = 'Readiness is unavailable for this game.';
+      return;
+    }
+    const players = readinessRoster(kind,game);
+    const present = players.filter(player => result.players[player.id]?.status === 'present').length;
+    const registered = players.filter(player => player.id).length;
+    const readyCount = players.filter(player => result.players[player.id]?.ready).length;
+    const mine = result.players[state.me.id]?.ready;
+    const summary = registered && readyCount === registered ? 'All registered players are ready.'
+      : result.announced ? 'The host has asked players to join.' : '';
+    const list = players.map(player => {
+      const status = result.players[player.id];
+      const label = !player.id ? 'Guest · host-managed' : status?.ready ? 'Ready' :
+        status?.status === 'present' ? 'Here' : status?.status === 'elsewhere' ? 'Online elsewhere'
+        : status?.status === 'away' ? 'Away' : 'Not joined';
+      return `<li>${escape(player.name)} · ${label}</li>`;
+    }).join('');
+    const controls = (result.joined ? actionButton(mine ? 'Mark not ready' : 'I’m ready',
+      'game_presence_ready',`data-ready="${!mine}"`) : '') +
+      (result.can_announce && !result.announced ? actionButton('Notify players to join','game_presence_announce') : '');
+    const html = `<p>${present} of ${registered} registered players here · ${readyCount} ready</p>
+      ${summary ? `<p>${summary}</p>` : ''}<ul>${list}</ul><div class="actions">${controls}</div>`;
+    if (body.dataset.snapshot !== html) {
+      body.innerHTML = html;
+      body.dataset.snapshot = html;
+    }
+    if (action === 'announce') notice('Game invitation queued for players with notifications on.');
+  } catch (error) {
+    if (session === token && panel.isConnected) {
+      if (action !== 'heartbeat') notice(error.message);
+      const body = panel.querySelector('[data-readiness-content]');
+      if (!body.dataset.snapshot) body.textContent = 'Could not check readiness. Retrying…';
+    }
+  } finally {
+    readinessPending = false;
+  }
+}
+
 function play() {
   const finished = state.games.find(game => game.id === sessionStorage.getItem(viewedGameKey) && game.status === 'completed');
   if (finished) {
@@ -403,6 +478,7 @@ function play() {
   return `<section class="active-game"><div class="round-header"><h2>Round ${round.number}</h2><p>${round.scores.length} of ${game.participants.length} scores submitted</p>
     <p class="mobile-round-summary">Target ${game.target}${game.blitz_penalty === 1 ? ' · −1 per card left' : ''}${last ? ` · ${leaderNames(last.leaders)} ${last.leaders.length > 1 ? 'tied' : 'leads'} at ${last.totals.get(last.leaders[0].id)}` : ''}</p>
     ${game.blitz_penalty ? `<p class="scoring-note desktop-scoring-note">−${game.blitz_penalty} per card left in the Blitz pile · 0-point minimum</p>` : ''}${gameTiming(game)}</div>
+    ${gameReadiness('blitz',game)}
     ${standings(game, last)}
     ${ready ? '<p>Exactly one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
     <div class="actions game-share">${shareGameButton('blitz',game.id)}</div>
@@ -546,7 +622,7 @@ function profileStats(account) {
 
 function turnPushSettings() {
   if (typeof catioTurnPush === 'undefined') return '';
-  return `<section class="panel" data-turn-push><h2>Farkle turn notifications</h2>
+  return `<section class="panel" data-turn-push><h2>Game notifications</h2>
     <p data-push-status role="status">${catioTurnPush.supported ? 'Checking notification status…'
       : 'Unavailable here. On iPhone, open Catio Games from the Home Screen icon.'}</p>
     <div class="actions" data-push-controls></div></section>`;
@@ -573,8 +649,8 @@ async function refreshTurnPush(panel) {
       : 'Off for this device and sign-in.';
     controls.innerHTML = enabled
       ? actionButton('Send test notification','turn_push_test') +
-        actionButton('Disable turn notifications','turn_push_disable')
-      : permission === 'denied' ? '' : actionButton('Enable turn notifications','turn_push_enable');
+        actionButton('Disable game notifications','turn_push_disable')
+      : permission === 'denied' ? '' : actionButton('Enable game notifications','turn_push_enable');
   } catch {
     if (!panel.isConnected || turnPushBusy) return;
     status.textContent = 'Could not check notification status.';
@@ -649,6 +725,7 @@ function render() {
     ? `<div class="actions farkle-nav">${actionButton('Farkle play','page','data-page="Farkle"')}${actionButton('Farkle history','page','data-page="FarkleHistory"')}${actionButton('Game stats','page','data-page="FarkleStats"')}</div>` : '';
   content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
   void refreshTurnPush(content.querySelector('[data-turn-push]'));
+  void refreshReadiness();
   const setup = content.querySelector('form[data-action=start],form[data-action=farkle_start]');
   if (setup && rematches.has(setup.dataset.action)) fillRematchForm(setup,rematches.get(setup.dataset.action));
 }
@@ -748,6 +825,16 @@ document.addEventListener('click', async event => {
   }
   if (action === 'farkle_finish' && !confirm('Finish this game using the banked scores? Unbanked points will be discarded.')) return;
   if (action === 'farkle_undo' && !confirm('Undo the last action in this Farkle game?')) return;
+  if (action === 'game_presence_ready' || action === 'game_presence_announce') {
+    if (readinessPending) return;
+    button.disabled = true;
+    try {
+      await refreshReadiness(action.slice('game_presence_'.length),button.dataset.ready === 'true');
+    } finally {
+      button.disabled = false;
+    }
+    return;
+  }
   if (action.startsWith('turn_push_')) {
     if (turnPushBusy) return;
     const panel = button.closest('[data-turn-push]');
@@ -1006,7 +1093,8 @@ content.addEventListener('submit', event => {
 render();
 sync(true);
 setInterval(() => sync(),3000);
-document.addEventListener('visibilitychange',() => sync());
+setInterval(() => refreshReadiness(),12000);
+document.addEventListener('visibilitychange',() => { sync(); refreshReadiness(); });
 window.addEventListener('online',() => sync());
 window.addEventListener('storage',event => {
   if (deviceSession?.changed(event,token)) clearSession();
