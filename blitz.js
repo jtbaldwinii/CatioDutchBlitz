@@ -51,7 +51,7 @@ const deckSymbols = {
 };
 
 const gameLink = new URLSearchParams(location.search);
-let openLinkedGame = gameLink.has('game') && gameLink.has('id');
+let openLinkedGame = gameLink.has('game');
 
 function shareGameButton(type,id) {
   return actionButton('Share game','share_game',`data-game-type="${type}" data-id="${escape(id)}"`);
@@ -87,6 +87,10 @@ function routeLinkedGame(next) {
   const type = gameLink.get('game');
   const id = gameLink.get('id');
   if (type !== 'farkle' && type !== 'blitz') return;
+  if (!gameLink.has('id')) {
+    page = type === 'farkle' ? 'Farkle' : 'Play';
+    return;
+  }
   const games = type === 'farkle' ? next.farkle_games : next.games;
   const game = games.find(item => item.id === id && ['active','completed'].includes(item.status));
   if (!game) {
