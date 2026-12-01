@@ -21,12 +21,12 @@ flowchart TD
 | Host | DNS observed | HTTPS observed |
 |---|---|---|
 | `blitz.catioresort.com` | CNAME to `jtbaldwinii.github.io` | HTTP redirected to HTTPS. HTTPS returned 200 and served both game scripts. |
-| `farkle.catioresort.com` | CNAME to `jtbaldwinii.github.io` | Certificate hostname mismatch. Routing could not be verified over HTTPS. |
-| `games.catioresort.com` | CNAME to `jtbaldwinii.github.io` | Certificate hostname mismatch. Portal routing could not be verified over HTTPS. |
+| `farkle.catioresort.com` | CNAME to `jtbaldwinii.github.io` | Pages configured. Public HTTPS verification pending. |
+| `games.catioresort.com` | CNAME to `jtbaldwinii.github.io` | Pages configured. Public HTTPS verification pending. |
 
-All three CNAME answers had a 3,600 second TTL. GoDaddy is the reported DNS management interface. The [repository CNAME](../CNAME) declares the Blitz hostname and [README](../README.md) identifies `main` as the Pages source. The public Pages settings endpoint did not return the repository settings.
+All three CNAME answers had a 3,600 second TTL. GoDaddy is the reported DNS management interface. The [repository CNAME](../CNAME) declares the Blitz hostname and [README](../README.md) identifies `main` as the Pages source. The Pages settings confirm that Blitz deploys from `main` at the repository root with HTTPS enforced.
 
-The deployed game room is the current portal for Dutch Blitz and Farkle. The visible account, profile, history, and game navigation use one application and one backend. Repository inventory showed one Catio Games repository with one app shell. Separate Farkle and portal Pages deployments are backlog. Preserve existing Blitz links when choosing how to route the additional hosts. The game session uses origin-scoped `sessionStorage`, so signing in at one of the planned origins would require an explicit session design to carry over to another.
+The [CatioGames deployment repository](https://github.com/jtbaldwinii/CatioGames) publishes the same static app at `games.catioresort.com`, the selected PWA origin. Source code for both games remains in this repository. Release the same set of app assets from one source commit to both sites until publishing is automated. The [CatioFarkle repository](https://github.com/jtbaldwinii/CatioFarkle) publishes a static entry page that opens `https://games.catioresort.com/?game=farkle`. Both deployment repositories use `main` at the root with their respective `CNAME` files. Both app origins use the same backend. Browser `sessionStorage` is origin-scoped, so players sign in separately when moving from Blitz to Games.
 
 ## 3. Frontend components
 | File | Responsibility |
@@ -93,7 +93,7 @@ Completed results are aggregated per registered player and game type. Tied wins 
 
 ## 9. Backlog and verification gaps
 
-- Choose the Pages or redirect strategy for the two additional hostnames. Verify the Pages settings, valid TLS, and links from the portal to both games before announcing those URLs.
+- Finish certificate issuance and HTTPS enforcement for Games and Farkle. Verify both games on Games, the Farkle entry page, and existing Blitz links before announcing the new URLs.
 - Reconcile the repository SQL with the live Supabase migration history for a reproducible rebuild. The live migration ledger starts with the initial schema and includes later Farkle and rematch changes. The repository contains incremental SQL and a functional test.
 - Verify production backup coverage, retention, restore procedures, and monitoring. Capture the steps once tested.
 - Review current RPC authorization coverage and concurrent scoring tests in an isolated environment. The architecture review inspected live definitions and metadata without exercising production writes.
@@ -104,4 +104,4 @@ Completed results are aggregated per registered player and game type. Tied wins 
 | 2026-11-30 | Keep architecture documentation in existing shared repository | Both games currently share one app shell and backend |
 | 2026-11-30 | Track additional hostnames separately from the deployed game room | DNS, Pages binding, and certificate coverage have independent status |
 | 2026-11-30 | Document architecture changes in same change set as implementation | Prevent documentation drift |
-
+| 2026-12-01 | Use Games as the canonical PWA origin with a Farkle entry point | Keep the established Blitz deployment and publish both games from one source repository |

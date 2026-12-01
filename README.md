@@ -1,6 +1,6 @@
 # Catio Dutch Blitz 2.0
 
-The app is served by GitHub Pages from `main` at [blitz.catioresort.com](https://blitz.catioresort.com). Serve the repository over HTTP to run the frontend locally.
+The app is served by GitHub Pages from `main` at [blitz.catioresort.com](https://blitz.catioresort.com). Serve the repository over HTTP to run the frontend locally. Separate GitHub Pages deployments for the Games portal and Farkle entry point are described in the architecture.
 
 Players register with a reusable invitation code issued by a site administrator that expires after four hours. Players can sign in with their username and personal passphrase as soon as they redeem a valid invitation. Site administrator sessions expire after eight hours. Account status changes, invitation issuance, recovery-code issuance, and permanent game deletion require a fresh passphrase. Recovery codes are single-use. The game creator can enter scores for anyone on their roster, including guests. A round finishes after all scores arrive and exactly one player has an empty Blitz pile. Scores use played cards minus the Blitz cards left multiplied by the game penalty (1 or 2, default 2). The leaderboard groups completed results by registered account and credits tied winners.
 
