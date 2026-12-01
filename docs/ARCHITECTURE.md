@@ -21,8 +21,8 @@ flowchart TD
 | Host | DNS observed | HTTPS observed |
 |---|---|---|
 | `blitz.catioresort.com` | CNAME to `jtbaldwinii.github.io` | HTTP redirected to HTTPS. HTTPS returned 200 and served both game scripts. |
-| `farkle.catioresort.com` | CNAME to `jtbaldwinii.github.io` | Pages configured. Public HTTPS verification pending. |
-| `games.catioresort.com` | CNAME to `jtbaldwinii.github.io` | Pages configured. Public HTTPS verification pending. |
+| `farkle.catioresort.com` | CNAME to `jtbaldwinii.github.io` | HTTP redirected to HTTPS. The HTTPS entry page opened the Games Farkle route. |
+| `games.catioresort.com` | CNAME to `jtbaldwinii.github.io` | HTTP redirected to HTTPS. HTTPS served the same app assets as Blitz. |
 
 All three CNAME answers had a 3,600 second TTL. GoDaddy is the reported DNS management interface. The [repository CNAME](../CNAME) declares the Blitz hostname and [README](../README.md) identifies `main` as the Pages source. The Pages settings confirm that Blitz deploys from `main` at the repository root with HTTPS enforced.
 
@@ -93,7 +93,7 @@ Completed results are aggregated per registered player and game type. Tied wins 
 
 ## 9. Backlog and verification gaps
 
-- Finish certificate issuance and HTTPS enforcement for Games and Farkle. Verify both games on Games, the Farkle entry page, and existing Blitz links before announcing the new URLs.
+- Automate publishing the same app assets to the Games deployment from the source repository. The initial release used a pinned source snapshot.
 - Reconcile the repository SQL with the live Supabase migration history for a reproducible rebuild. The live migration ledger starts with the initial schema and includes later Farkle and rematch changes. The repository contains incremental SQL and a functional test.
 - Verify production backup coverage, retention, restore procedures, and monitoring. Capture the steps once tested.
 - Review current RPC authorization coverage and concurrent scoring tests in an isolated environment. The architecture review inspected live definitions and metadata without exercising production writes.
