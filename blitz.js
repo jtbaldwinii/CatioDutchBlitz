@@ -102,11 +102,12 @@ function routeLinkedGame(next) {
 }
 
 async function rpc(action, data = {}) {
-  const endpoint = action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
+  const pushAction = action.startsWith('turn_push_');
+  const endpoint = pushAction ? 'catio_turn_push' : action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : action, data:action === 'state' ? undefined : data, session_token:token }),
+    body: JSON.stringify({ action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : pushAction ? action.slice('turn_push_'.length) : action, data:action === 'state' ? undefined : data, session_token:token }),
     signal: AbortSignal.timeout(12000),
     cache: 'no-store',
   });
@@ -538,6 +539,14 @@ function profileStats(account) {
     </table></section>`;
 }
 
+function turnPushSettings() {
+  if (typeof catioTurnPush === 'undefined' || !catioTurnPush.supported) return '';
+  return `<section class="panel"><h2>Farkle turn notifications</h2>
+    <p>Get an alert on this device when another player passes the turn to you.</p>
+    <div class="actions">${actionButton('Enable turn notifications','turn_push_enable')}
+    ${actionButton('Disable turn notifications','turn_push_disable')}</div></section>`;
+}
+
 function profile() {
   const mine = !selectedProfile || selectedProfile === state.me.id;
   const account = mine ? state.me : state.players.find(player => player.id === selectedProfile && player.status === 'approved');
@@ -551,7 +560,7 @@ function profile() {
   const others = state.players.filter(player => player.status === 'approved' && player.id !== account.id);
   const directory = others.length ? `<section class="panel"><h2>Players</h2><ul class="player-directory">
     ${others.map(player => `<li>${playerProfileLink(player.id,player.name,true)}</li>`).join('')}</ul></section>` : '';
-  return heading + stats + directory + editProfile();
+  return heading + stats + directory + turnPushSettings() + editProfile();
 }
 
 function editProfile() {
@@ -662,7 +671,7 @@ async function mutate(action, data, form) {
   }
 }
 
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   const button = event.target.closest('button[type=button][data-action]');
   if (!button || busy) return;
   const { action,id,status,version } = button.dataset;
@@ -701,6 +710,23 @@ document.addEventListener('click', event => {
   }
   if (action === 'farkle_finish' && !confirm('Finish this game using the banked scores? Unbanked points will be discarded.')) return;
   if (action === 'farkle_undo' && !confirm('Undo the last action in this Farkle game?')) return;
+  if (action === 'turn_push_enable' || action === 'turn_push_disable') {
+    const enable = action === 'turn_push_enable';
+    const session = token;
+    button.disabled = true;
+    try {
+      await catioTurnPush.change(enable,(verb,data) => {
+        if (!session || token !== session) throw Error('Sign in again to manage notifications.');
+        return rpc('turn_push_' + verb,data);
+      });
+      notice(enable ? 'Turn notifications enabled on this device.' : 'Turn notifications disabled on this device.');
+    } catch (error) {
+      notice(error.message);
+    } finally {
+      button.disabled = false;
+    }
+    return;
+  }
   if (action === 'view_profile') {
     if (!state.players.some(player => player.id === id && player.status === 'approved')) return;
     profileFrom = page;

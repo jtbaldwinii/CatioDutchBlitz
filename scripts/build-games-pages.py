@@ -16,6 +16,7 @@ GAMES_HEAD = """<meta name="theme-color" content="#f5dc86">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/catio-apple-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/catio-192.png">
+<script src="/turn-push.js" defer></script>
 <script src="/register-pwa.js" defer></script>
 """
 
@@ -28,10 +29,11 @@ def build(destination):
 
     shell = (ROOT / "index.html").read_text(encoding="utf-8")
     policy = "script-src 'self';"
-    if shell.count(policy) != 1 or shell.count("</head>") != 1:
-        raise ValueError("Expected a single script directive and closing head tag")
+    scripts = '<script src="achievements.js'
+    if shell.count(policy) != 1 or shell.count(scripts) != 1:
+        raise ValueError("Expected a single script directive and app script marker")
     shell = shell.replace(policy, policy + " manifest-src 'self'; worker-src 'self';")
-    shell = shell.replace("</head>", GAMES_HEAD + "</head>")
+    shell = shell.replace(scripts, GAMES_HEAD + scripts, 1)
     (destination / "index.html").write_text(shell, encoding="utf-8")
 
 

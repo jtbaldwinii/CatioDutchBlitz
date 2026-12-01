@@ -1,0 +1,9 @@
+# Farkle turn notification rollout
+
+1. Apply the turn push schema on an isolated Supabase project with the current Farkle schema. Test two registered seats, a guest seat, consecutive advances, completed games, revoked sessions, and account boundaries.
+2. Generate a dedicated VAPID key pair. Set `CATIO_VAPID_PUBLIC_KEY`, `CATIO_VAPID_PRIVATE_KEY`, and a randomly generated `CATIO_PUSH_DISPATCH_SECRET` in Edge Function secrets. Keep private values out of Git. The Edge Function reads the project-provided service-role key.
+3. Deploy `farkle-turn-push` with gateway JWT verification disabled. The function authenticates the scheduler's dedicated secret before invoking the service-only claim RPC. Verify requests without the secret are rejected.
+4. Enable Supabase Cron and pg_net. Set Vault secrets `catio_push_dispatch_url` to the deployed function URL and `catio_push_dispatch_secret` to the same dispatch secret. Run [the schedule SQL](../../farkle-turn-push-schedule.sql). The scheduler sends the credential over HTTPS and pg_net transiently queues the request.
+5. Set only the public VAPID key in [the browser module](../../../pwa/turn-push.js), publish Games, and verify two-player delivery and disabling on real installed devices. Switch off the job with `select cron.unschedule('catio-farkle-turn-push');` if delivery must be paused.
+
+One pending handoff per game expires after two minutes. A later handoff replaces the pending event and ending or deleting the game clears it. The worker claims each event once and submits a 30-second TTL to the browser push service. An event already claimed can race with a later turn or opt-out. Temporary delivery failures are counted without retry. Failed endpoints returning HTTP 404 or 410 are removed. Eligible devices are tied to valid, approved application sessions. Guests do not receive alerts.

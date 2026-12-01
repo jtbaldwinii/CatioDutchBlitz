@@ -34,6 +34,12 @@ The [Games build script](../scripts/build-games-pages.py) copies only browser as
 
 [Publish Catio Games](https://github.com/jtbaldwinii/CatioGames/actions/workflows/games-pages.yml) builds a single source commit and publishes the artifact using the destination repository's Pages permissions. Use Run workflow for an immediate release. Verify the app on both hostnames and confirm installation, icon rendering, and launch on iPhone Safari and Android Chrome. Native device installation and opt-in push notifications are follow-up work until verified and implemented respectively.
 
+### Opt-in Farkle turn notifications
+
+Production delivery uses a 15-second Supabase Cron schedule to check for queued handoffs. The private VAPID key and scheduler credential are stored in Supabase. The published browser module includes the corresponding public key. End-to-end delivery on a physical device remains to be verified. The Games profile enables or disables notifications for the current browser subscription and application session. The database records a pending handoff when the active Farkle seat changes. A protected Edge Function claims eligible notifications and sends Web Push. The Games service worker opens the exact Farkle game on click. Browser RPC grants cover subscription management, and only the service role can claim deliveries or remove expired endpoints. No signed-in game data goes into the notification body.
+
+See the [rollout steps](../supabase/functions/farkle-turn-push/README.md) for provisioning, expiry, limitations, and verification.
+
 ## 3. Frontend components
 | File | Responsibility |
 |---|---|
@@ -99,7 +105,7 @@ Completed results are aggregated per registered player and game type. Tied wins 
 
 ## 9. Backlog and verification gaps
 
-- Verify PWA installation and signed-in launch on iPhone Safari and Android Chrome. Implement opt-in Farkle turn push notifications as a later release.
+- Verify opt-in Farkle push with two signed-in players on installed phones, including notification taps, opt-out, and physical-device coverage.
 - Reconcile the repository SQL with the live Supabase migration history for a reproducible rebuild. The live migration ledger starts with the initial schema and includes later Farkle and rematch changes. The repository contains incremental SQL and a functional test.
 - Verify production backup coverage, retention, restore procedures, and monitoring. Capture the steps once tested.
 - Review current RPC authorization coverage and concurrent scoring tests in an isolated environment. The architecture review inspected live definitions and metadata without exercising production writes.
