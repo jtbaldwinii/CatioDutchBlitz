@@ -8,6 +8,10 @@ The configured Supabase project keeps player data in `blitz_v2`. The browser cal
 
 The game room includes Farkle alongside Dutch Blitz. Farkle records scoring rolls, hot dice, banked turns, and forfeited points. The server enforces the 500-point opening minimum, the 10,000-point final round, and extra rounds for tied leaders. Both games offer a shareable PNG result card, with optional profile photos. No messages are sent automatically.
 
+## Install Catio Games
+
+Open [games.catioresort.com](https://games.catioresort.com) on your phone. On iPhone in Safari, choose Share, Add to Home Screen, then Open as Web App. On Android in Chrome, open the browser menu and choose the install option. Launch Catio Games from the black-cat icon. Both games require a connection.
+
 ## Technical documentation
 
 See [the living technical architecture](docs/ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) for documentation maintenance requirements.

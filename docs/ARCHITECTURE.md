@@ -26,7 +26,13 @@ flowchart TD
 
 All three CNAME answers had a 3,600 second TTL. GoDaddy is the reported DNS management interface. The [repository CNAME](../CNAME) declares the Blitz hostname and [README](../README.md) identifies `main` as the Pages source. The Pages settings confirm that Blitz deploys from `main` at the repository root with HTTPS enforced.
 
-The [CatioGames deployment repository](https://github.com/jtbaldwinii/CatioGames) publishes the same static app at `games.catioresort.com`, the selected PWA origin. Source code for both games remains in this repository. Release the same set of app assets from one source commit to both sites until publishing is automated. The [CatioFarkle repository](https://github.com/jtbaldwinii/CatioFarkle) publishes a static entry page that opens `https://games.catioresort.com/?game=farkle`. Both deployment repositories use `main` at the root with their respective `CNAME` files. Both app origins use the same backend. Browser `sessionStorage` is origin-scoped, so players sign in separately when moving from Blitz to Games.
+The [CatioGames deployment repository](https://github.com/jtbaldwinii/CatioGames) publishes the same static app at `games.catioresort.com`, the selected PWA origin. Source code for both games remains in this repository. The Games deployment workflow builds this repository’s `main` hourly and supports manual runs. Blitz publishes directly from this repository. The [CatioFarkle repository](https://github.com/jtbaldwinii/CatioFarkle) publishes a static entry page that opens `https://games.catioresort.com/?game=farkle`. Games publishes through GitHub Actions and Farkle publishes from the root of its `main` branch. Both app origins use the same backend. Browser `sessionStorage` is origin-scoped, so players sign in separately when moving from Blitz to Games.
+
+## Games PWA
+
+The [Games build script](../scripts/build-games-pages.py) copies only browser assets and adds the manifest, home-screen icons, and service worker registration to the Games HTML. Blitz serves the original HTML. The manifest establishes one standalone app for both games with a root start URL and scope. The service worker keeps only a static offline page in Cache Storage. It tries the network for same-origin navigation and shows the offline page on network failure. Application requests and authenticated game data remain online. When editing the offline page, increment the cache version in `pwa/sw.js`.
+
+[Publish Catio Games](https://github.com/jtbaldwinii/CatioGames/actions/workflows/games-pages.yml) builds a single source commit and publishes the artifact using the destination repository's Pages permissions. Use Run workflow for an immediate release. Verify the app on both hostnames and confirm installation, icon rendering, and launch on iPhone Safari and Android Chrome. Native device installation and opt-in push notifications are follow-up work until verified and implemented respectively.
 
 ## 3. Frontend components
 | File | Responsibility |
@@ -93,7 +99,7 @@ Completed results are aggregated per registered player and game type. Tied wins 
 
 ## 9. Backlog and verification gaps
 
-- Automate publishing the same app assets to the Games deployment from the source repository. The initial release used a pinned source snapshot.
+- Verify PWA installation and signed-in launch on iPhone Safari and Android Chrome. Implement opt-in Farkle turn push notifications as a later release.
 - Reconcile the repository SQL with the live Supabase migration history for a reproducible rebuild. The live migration ledger starts with the initial schema and includes later Farkle and rematch changes. The repository contains incremental SQL and a functional test.
 - Verify production backup coverage, retention, restore procedures, and monitoring. Capture the steps once tested.
 - Review current RPC authorization coverage and concurrent scoring tests in an isolated environment. The architecture review inspected live definitions and metadata without exercising production writes.
