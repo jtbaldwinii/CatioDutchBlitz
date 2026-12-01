@@ -1,5 +1,5 @@
-// Set the public VAPID key when the delivery service is provisioned.
-const catioTurnPushKey = '';
+// Public application server key for the Catio Games push service.
+const catioTurnPushKey = 'BC5QhrjWpmQA7p067OjDCSMwXUpY0Xg-gVu9z27xj_f3ihCU52IURG10z6M7SVN2Z_pQ9qmf7Zuy0GQHFMwEKlk';
 
 const catioTurnPush = (() => {
   const supported = Boolean(catioTurnPushKey && 'Notification' in window &&
