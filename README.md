@@ -24,7 +24,9 @@ Install PostgreSQL 17 server tools with the `pgcrypto` and `uuid-ossp` extension
 bash supabase/test/run-sql-tests.sh
 ```
 
-If PostgreSQL is installed but its commands are outside your PATH, set `PG_BIN` to its `bin` directory. The runner creates an empty database on a private local socket, loads the schema baseline and subsequent app migrations, and runs the functional and permissions suites. It uses fixture records and rolls back each suite. It does not require Supabase credentials, a network listener, or a production database connection.
+If PostgreSQL is installed but its commands are outside your PATH, set `PG_BIN` to its `bin` directory. The runner creates an empty database on a private local socket, loads the schema baseline and subsequent app migrations, and runs the functional, permissions, and scoring suites. It uses fixture records and removes the disposable database on exit. It does not require Supabase credentials, a network listener, or a production database connection.
+
+To verify that the Farkle client refreshes immediately when the server rejects a stale action, also run `node supabase/test/farkle-client-sync.cjs` with Node.js 18 or newer.
 
 When changing the database, add subsequent application migrations to the runner in rollout order and add relevant permission assertions. See [the local SQL test setup](supabase/test/README.md) for what the baseline includes.
 

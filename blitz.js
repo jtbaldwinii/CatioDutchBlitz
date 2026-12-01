@@ -775,6 +775,13 @@ async function mutate(action, data, form) {
       }
     }
   } catch (error) {
+    if (action.startsWith('farkle_') && error.message === 'The game changed. Refresh and try again') {
+      if (form?.dataset.draft) drafts.delete(form.dataset.draft);
+      if (form === passphraseForm && passphraseDialog.open) passphraseDialog.close();
+      await sync(true);
+      if (byId('sync').textContent === 'Synced') notice('The game changed. The latest turn is now shown.');
+      return;
+    }
     if (error.message === 'Sign in required') clearSession();
     if (formError?.isConnected && (form !== passphraseForm || passphraseDialog.open)) {
       formError.textContent = error.message;
