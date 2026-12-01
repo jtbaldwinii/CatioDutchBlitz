@@ -12,7 +12,11 @@ The export contains application schema and data in `public`, `blitz_v2`, and `bl
 - Keep the connection password in a protected PostgreSQL password file outside the repository. Set `PGPASSFILE` if using a dedicated file. Never put passwords in a connection command, source file, or job log.
 - Generate a dedicated age key pair. Keep the private recovery key in a password manager or another protected location separate from the archives. Set `CATIO_BACKUP_RECIPIENT` to the public recipient only.
 - Configure `PGHOST`, `PGPORT`, `PGDATABASE`, and `PGUSER` from the connection settings. Run `scripts/backup-game-database.sh /path/to/private-synced-directory`. The dump streams directly into encryption and publishes a file only after both commands succeed.
-- Verify the encrypted archive reached the private off-site destination. Schedule a daily run after a successful first export, keep 30 daily recovery points as a starting target, and flag a missing export after 26 hours. Set retention and the backup owner before relying on the schedule.
+- Verify the encrypted archive reached the private off-site destination. The daily Mac job is scheduled for 2:15 a.m. Central. Verify that the first unattended archive syncs and flag a missing export after 26 hours.
+
+## Retention
+
+Retain daily archives from the most recent seven calendar days and the latest successful archive in each of the previous 12 calendar months. A month with no successful archive has no monthly recovery point. Evaluate dates in America/Chicago. Review the archive list before enabling automated cleanup.
 
 ## Isolated recovery drill
 
