@@ -35,5 +35,26 @@ const catioTurnPush = (() => {
     }
   }
 
-  return {supported,change};
+  async function currentSubscription() {
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    return registration?.pushManager.getSubscription();
+  }
+
+  async function status(request) {
+    const permission = Notification.permission;
+    if (permission !== 'granted') return {permission,enabled:false};
+    const subscription = await currentSubscription();
+    if (!subscription) return {permission,enabled:false};
+    return {permission, ...await request('status',{endpoint:subscription.endpoint})};
+  }
+
+  async function test(request) {
+    const subscription = await currentSubscription();
+    if (Notification.permission !== 'granted' || !subscription) {
+      throw Error('Enable notifications on this device first.');
+    }
+    return request('test',{endpoint:subscription.endpoint});
+  }
+
+  return {supported,change,status,test};
 })();

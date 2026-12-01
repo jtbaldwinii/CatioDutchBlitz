@@ -540,11 +540,41 @@ function profileStats(account) {
 }
 
 function turnPushSettings() {
-  if (typeof catioTurnPush === 'undefined' || !catioTurnPush.supported) return '';
-  return `<section class="panel"><h2>Farkle turn notifications</h2>
-    <p>Get an alert on this device when another player passes the turn to you.</p>
-    <div class="actions">${actionButton('Enable turn notifications','turn_push_enable')}
-    ${actionButton('Disable turn notifications','turn_push_disable')}</div></section>`;
+  if (typeof catioTurnPush === 'undefined') return '';
+  return `<section class="panel" data-turn-push><h2>Farkle turn notifications</h2>
+    <p data-push-status role="status">${catioTurnPush.supported ? 'Checking notification status…'
+      : 'Unavailable here. On iPhone, open Catio Games from the Home Screen icon.'}</p>
+    <div class="actions" data-push-controls></div></section>`;
+}
+
+let turnPushBusy = false;
+
+function turnPushRequest(session) {
+  return (verb,data) => {
+    if (!session || token !== session) throw Error('Sign in again to manage notifications.');
+    return rpc('turn_push_' + verb,data);
+  };
+}
+
+async function refreshTurnPush(panel) {
+  if (!panel || !catioTurnPush.supported || turnPushBusy) return;
+  const status = panel.querySelector('[data-push-status]');
+  const controls = panel.querySelector('[data-push-controls]');
+  try {
+    const {enabled,permission} = await catioTurnPush.status(turnPushRequest(token));
+    if (!panel.isConnected || turnPushBusy) return;
+    status.textContent = enabled ? 'On for this device and sign-in.'
+      : permission === 'denied' ? 'Off. Notifications are blocked in your device settings.'
+      : 'Off for this device and sign-in.';
+    controls.innerHTML = enabled
+      ? actionButton('Send test notification','turn_push_test') +
+        actionButton('Disable turn notifications','turn_push_disable')
+      : permission === 'denied' ? '' : actionButton('Enable turn notifications','turn_push_enable');
+  } catch {
+    if (!panel.isConnected || turnPushBusy) return;
+    status.textContent = 'Could not check notification status.';
+    controls.innerHTML = actionButton('Check again','turn_push_refresh');
+  }
 }
 
 function profile() {
@@ -613,6 +643,7 @@ function render() {
   const farkleNav = ['Farkle','FarkleHistory','FarkleStats'].includes(page)
     ? `<div class="actions farkle-nav">${actionButton('Farkle play','page','data-page="Farkle"')}${actionButton('Farkle history','page','data-page="FarkleHistory"')}${actionButton('Game stats','page','data-page="FarkleStats"')}</div>` : '';
   content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  void refreshTurnPush(content.querySelector('[data-turn-push]'));
   const setup = content.querySelector('form[data-action=start],form[data-action=farkle_start]');
   if (setup && rematches.has(setup.dataset.action)) fillRematchForm(setup,rematches.get(setup.dataset.action));
 }
@@ -710,20 +741,28 @@ document.addEventListener('click', async event => {
   }
   if (action === 'farkle_finish' && !confirm('Finish this game using the banked scores? Unbanked points will be discarded.')) return;
   if (action === 'farkle_undo' && !confirm('Undo the last action in this Farkle game?')) return;
-  if (action === 'turn_push_enable' || action === 'turn_push_disable') {
-    const enable = action === 'turn_push_enable';
-    const session = token;
-    button.disabled = true;
+  if (action.startsWith('turn_push_')) {
+    if (turnPushBusy) return;
+    const panel = button.closest('[data-turn-push]');
+    if (action === 'turn_push_refresh') {
+      await refreshTurnPush(panel);
+      return;
+    }
+    const request = turnPushRequest(token);
+    turnPushBusy = true;
+    for (const control of panel.querySelectorAll('button')) control.disabled = true;
     try {
-      await catioTurnPush.change(enable,(verb,data) => {
-        if (!session || token !== session) throw Error('Sign in again to manage notifications.');
-        return rpc('turn_push_' + verb,data);
-      });
-      notice(enable ? 'Turn notifications enabled on this device.' : 'Turn notifications disabled on this device.');
+      if (action === 'turn_push_test') {
+        await catioTurnPush.test(request);
+        notice('Test queued. Put Catio Games in the background and watch for the alert.');
+      } else {
+        await catioTurnPush.change(action === 'turn_push_enable',request);
+      }
     } catch (error) {
       notice(error.message);
     } finally {
-      button.disabled = false;
+      turnPushBusy = false;
+      await refreshTurnPush(content.querySelector('[data-turn-push]'));
     }
     return;
   }

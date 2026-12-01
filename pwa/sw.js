@@ -5,14 +5,14 @@ const offlinePage = '/offline.html';
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(offlineCache).then(cache => {
     return cache.add(new Request(offlinePage, {cache: 'reload'}));
-  }));
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(
     keys.filter(key => key.startsWith(offlineCachePrefix) && key !== offlineCache)
       .map(key => caches.delete(key))
-  )));
+  )).then(() => clients.claim()));
 });
 
 self.addEventListener('fetch', event => {
@@ -38,14 +38,17 @@ function farkleNotification(data) {
 
 self.addEventListener('push', event => {
   let target;
+  let test;
   try {
-    target = farkleNotification(event.data?.json());
+    const data = event.data?.json();
+    test = data?.test === true;
+    target = test ? {url:new URL('/',self.location.origin).href,tag:'catio-push-test'} : farkleNotification(data);
   } catch {
     return;
   }
   if (!target) return;
-  event.waitUntil(self.registration.showNotification('Your Farkle turn', {
-    body:'Open Catio Games to play.',
+  event.waitUntil(self.registration.showNotification(test ? 'Catio Games test notification' : 'Your Farkle turn', {
+    body:test ? 'Notifications are working on this device.' : 'Open Catio Games to play.',
     icon:'/icons/catio-192.png',
     tag:target.tag,
     data:{url:target.url},
@@ -61,7 +64,7 @@ self.addEventListener('notificationclick', event => {
     return;
   }
   if (url.origin !== self.location.origin || url.pathname !== '/' ||
-      url.searchParams.get('game') !== 'farkle') return;
+      (event.notification.tag !== 'catio-push-test' && url.searchParams.get('game') !== 'farkle')) return;
   event.waitUntil((async () => {
     const windows = await clients.matchAll({type:'window',includeUncontrolled:true});
     const open = windows.find(client => client.url === url.href);
