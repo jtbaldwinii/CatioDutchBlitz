@@ -6,7 +6,7 @@ Players register with a reusable invitation code issued by a site administrator 
 
 The configured Supabase project keeps player data in `blitz_v2`. The browser calls Supabase RPCs with the publishable key and its game session token. It checks for changes every three seconds while the tab is visible. The migration in `supabase/v2-release.sql` extends the preexisting v2 scoring and account schema. Run `supabase/functional-test.sql` against an isolated database with the relevant migrations to exercise account and scoring rules inside a rolled-back transaction.
 
-The game room includes Farkle alongside Dutch Blitz. Farkle records scoring rolls, hot dice, banked turns, and forfeited points. The server enforces the 500-point opening minimum, the 10,000-point final round, and extra rounds for tied leaders. Both games offer a shareable PNG result card, with optional profile photos. No messages are sent automatically.
+The game room includes Farkle alongside Dutch Blitz. Farkle records scoring rolls, hot dice, banked turns, and forfeited points. The server enforces the 500-point opening minimum and begins final turns at 10,000. Choose **Standard Final Round** (the default) or **Extended Overtime** at setup. In Extended Overtime, each new sole leader gives every other player another challenge in seating order. If the queue ends in a tie, tied leaders play a tiebreak. Rematches keep the selected rule. Both games offer a shareable PNG result card, with optional profile photos. No messages are sent automatically.
 
 ## Install Catio Games
 

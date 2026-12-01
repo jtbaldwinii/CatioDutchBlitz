@@ -339,6 +339,7 @@ function fillRematchForm(form,game) {
   if (form.dataset.action === 'farkle_start') {
     const players = game.board.players;
     form.elements.mode.value = game.board.mode ?? 'physical';
+    form.elements.endgame_rule.value = game.board.endgame_rule ?? 'standard';
     players.forEach((_,index) => {
       const player = players[(index+1)%players.length];
       const seat = form.elements['seat'+index];

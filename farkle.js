@@ -49,11 +49,20 @@ function trackFarkle(games) {
   else sessionStorage.removeItem(farkleViewedKey);
 }
 
+function farkleEndgameLabel(board) {
+  return board.endgame_rule === 'extended' ? 'Extended Overtime' : 'Standard Final Round';
+}
+
 function farkleNewGame() {
   const choices = state.players.filter(player => player.status === 'approved');
   const options = choices.map(player => `<option value="${escape(player.id)}">${escape(player.name)} (@${escape(player.username)})</option>`).join('');
   return `<section><h2>New Farkle game</h2><form data-action="farkle_start">
     <label>Dice type<select name="mode"><option value="physical">Physical dice</option><option value="virtual" selected>Virtual dice</option></select></label>
+    <label>Endgame rule<select name="endgame_rule" aria-describedby="farkle-endgame-help">
+      <option value="standard">Standard Final Round</option>
+      <option value="extended">Extended Overtime</option>
+    </select></label>
+    <p id="farkle-endgame-help" class="scoring-note">At 10,000 points, everyone else gets a final turn. In Extended Overtime, a new sole leader gives everyone else another turn.</p>
     <fieldset class="farkle-roster"><legend>Players in turn order</legend>
       ${Array.from({length:8},(_,index) => `<div class="farkle-seat">
         <label>Seat ${index+1}<select name="seat${index}">
@@ -62,7 +71,7 @@ function farkleNewGame() {
         <label class="farkle-guest">Guest name<input name="guest${index}" maxlength="40"></label>
       </div>`).join('')}
     </fieldset>
-    <p>500 to get on the board. Final turns begin at 10,000.</p>
+    <p>Bank 500 points to get on the board.</p>
     <button class="primary">Start Farkle</button><p role="alert"></p>
   </form></section>`;
 }
@@ -146,7 +155,7 @@ function farkleResult(game, current = false) {
     : `${escape(winners[0]?.name ?? 'Player')} wins Farkle`;
   const highlights = farkleHighlights(game);
   return `<section class="history-game"><img class="farkle-heading" src="farkle-heading.jpg" alt="Catio Resort Farkle"><h2>${result}</h2>
-    ${game.board.finished_early ? '<p class="muted">Finished early</p>' : ''}
+    <p class="muted">${farkleEndgameLabel(game.board)}${game.board.finished_early ? ' · Finished early' : ''}</p>
     ${gameTiming(game)}${farkleStandings(game)}
     ${highlights.map(h => `<p><strong>${h.label}</strong> · ${escape(h.text)}</p>`).join('')}
     ${resultAchievements(game.id)}
@@ -344,7 +353,8 @@ function farklePlay() {
     ${lastFarkleTurn(game.board)}
     <div class="farkle-turn">${accountAvatar(player.name,photo)}<div class="farkle-turn-info">
       <h2>${escape(player.name)} is ${playing ? 'playing' : 'up'}</h2><p>${next ? `${escape(next.name)} is next` : 'Last turn in this round'}</p>
-      ${phase === 'normal' ? '' : `<p>${phase === 'tie' ? 'Tiebreak' : 'Final round'} · ${queue.length} ${queue.length === 1 ? 'turn' : 'turns'} left</p>`}
+      <p>${farkleEndgameLabel(game.board)}${phase === 'normal' ? '' :
+        ` · ${phase === 'tie' ? 'Tiebreak · ' : ''}${queue.length} ${queue.length === 1 ? 'turn' : 'turns'} left`}</p>
       <strong>${subtotal.toLocaleString()} ${pendingBust ? 'forfeited' : 'at risk'}</strong>${!pendingBust && rolls.at(-1)?.hot ? ' <span class="hot-dice-tag">✦ Hot Dice · all six</span>' : ''}
     </div></div>
     ${bustPanel}
