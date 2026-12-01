@@ -19,5 +19,5 @@ select cron.schedule('catio-farkle-turn-push', '15 seconds', $job$
                                     where name='catio_push_dispatch_secret')),
     body := '{}'::jsonb,
     timeout_milliseconds := 12000
-  ) where exists (select 1 from blitz_v2.turn_push_events);
+  );
 $job$);
