@@ -34,6 +34,12 @@ The [Games build script](../scripts/build-games-pages.py) copies only browser as
 
 [Publish Catio Games](https://github.com/jtbaldwinii/CatioGames/actions/workflows/games-pages.yml) builds a single source commit and publishes the artifact using the destination repository's Pages permissions. Use Run workflow for an immediate release. Verify the app on both hostnames and confirm installation, icon rendering, and launch on iPhone Safari and Android Chrome. Native device installation and opt-in push notifications are follow-up work until verified and implemented respectively.
 
+### Opt-in Farkle turn notifications
+
+The repository contains the notification implementation with production activation pending. The Games profile enables or disables notifications for the current browser subscription and application session. The database records a pending handoff when the active Farkle seat changes. A protected Edge Function claims eligible notifications and sends Web Push. The Games service worker opens the exact Farkle game on click. Browser RPC grants cover subscription management, and only the service role can claim deliveries or remove expired endpoints. No signed-in game data goes into the notification body.
+
+See the [rollout steps](../supabase/functions/farkle-turn-push/README.md) for provisioning, expiry, limitations, and verification.
+
 ## 3. Frontend components
 | File | Responsibility |
 |---|---|
