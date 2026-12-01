@@ -594,9 +594,9 @@ function render() {
   const pages = ['Play','Farkle','Leaderboard','History','Profile'];
   if (state.me.admin) pages.push('Accounts');
   nav.innerHTML = pages.map(label => actionButton(label === 'Play' ? 'Blitz' : label,'page',`data-page="${label}" aria-current="${page === label}"`)).join('') + actionButton('Sign out','logout');
-  const farkleNav = page === 'Farkle' || page === 'FarkleHistory'
-    ? `<div class="actions farkle-nav">${actionButton('Farkle play','page','data-page="Farkle"')}${actionButton('Farkle history','page','data-page="FarkleHistory"')}</div>` : '';
-  content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  const farkleNav = ['Farkle','FarkleHistory','FarkleStats'].includes(page)
+    ? `<div class="actions farkle-nav">${actionButton('Farkle play','page','data-page="Farkle"')}${actionButton('Farkle history','page','data-page="FarkleHistory"')}${actionButton('Game stats','page','data-page="FarkleStats"')}</div>` : '';
+  content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
   const setup = content.querySelector('form[data-action=start],form[data-action=farkle_start]');
   if (setup && rematches.has(setup.dataset.action)) fillRematchForm(setup,rematches.get(setup.dataset.action));
 }

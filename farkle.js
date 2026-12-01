@@ -391,6 +391,95 @@ function farkleLeaderboard() {
       : '<p>No registered players have completed a Farkle game yet.</p>'}</section>`;
 }
 
+const bestRollScores = new Map();
+
+function bestRollScore(faces) {
+  const key = [...faces].sort().join('');
+  if (bestRollScores.has(key)) return bestRollScores.get(key);
+  let best = 0;
+  for (let mask = 1; mask < (1 << faces.length); mask++) {
+    const selected = faces.filter((_,i) => mask & (1 << i));
+    best = Math.max(best,virtualDicePoints(selected) ?? 0);
+  }
+  bestRollScores.set(key,best);
+  return best;
+}
+
+function recordedFaces(roll) {
+  return Array.isArray(roll.faces) && roll.faces.length >= 1 && roll.faces.length <= 6 &&
+    roll.faces.every(face => Number.isInteger(face) && face >= 1 && face <= 6);
+}
+
+function playerScoringReview(matches) {
+  let calls = 0, scorable = 0, banks = 0, shortBanks = 0, missed = 0;
+  let continues = 0, partial = 0;
+  for (const [game,player] of matches) {
+    if (game.board.mode !== 'virtual') continue;
+    for (const turn of game.board.turns) {
+      if (turn.player !== player.pos) continue;
+      turn.rolls.forEach((roll,index) => {
+        if (!recordedFaces(roll)) return;
+        const best = bestRollScore(roll.faces);
+        if (roll.farkle) {
+          calls++;
+          if (best > 0) scorable++;
+        } else if (Array.isArray(roll.kept)) {
+          if (index === turn.rolls.length-1 && turn.banked > 0) {
+            banks++;
+            if (best > roll.points) {
+              shortBanks++;
+              missed += best-roll.points;
+            }
+          } else {
+            continues++;
+            if (best > roll.points) partial++;
+          }
+        }
+      });
+    }
+  }
+  if (!(calls+banks+continues)) return '';
+  const rows = [
+    ['Farkle calls with scoring dice',scorable+' of '+calls],
+    ['Banks with more points available',shortBanks+' of '+banks],
+    ['Extra points available at bank',missed.toLocaleString()],
+    ['Rerolls that kept fewer points than available',partial+' of '+continues],
+  ];
+  return `<section><h2>Virtual dice scoring review</h2><dl class="player-stats">${rows.map(([label,value]) =>
+    `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    <p>Bank comparisons use the final roll. Keeping fewer points on a reroll can leave more dice to throw.</p></section>`;
+}
+
+function farkleGameStats() {
+  const games = state.farkle_games.filter(g => g.status === 'completed' && g.board.mode === 'virtual');
+  const scenarios = [
+    ['At least one 1',1,r => r.faces.includes(1)],['At least one 5',1,r => r.faces.includes(5)],
+    ['Three or more of a kind',3,r => r.max >= 3],['Four or more of a kind',4,r => r.max >= 4],
+    ['Five or more of a kind',5,r => r.max >= 5],['Six of a kind',6,r => r.max === 6],
+    ['Three pairs',6,r => r.shape === '222'],['Four of a kind + a pair',6,r => r.shape === '24'],
+    ['Two triplets',6,r => r.shape === '33'],['Straight',6,r => r.shape === '111111'],
+    ['Hot Dice available',1,r => virtualDicePoints(r.faces) > 0],
+    ['No scoring dice',1,r => bestRollScore(r.faces) === 0],
+  ].map(([label,min,test]) => ({label,min,test,hits:0,eligible:0}));
+  let rolls = 0;
+  for (const game of games) for (const turn of game.board.turns) for (const roll of turn.rolls) {
+    if (!recordedFaces(roll)) continue;
+    rolls++;
+    const counts = Array(6).fill(0);
+    for (const face of roll.faces) counts[face-1]++;
+    const pattern = {faces:roll.faces,max:Math.max(...counts),shape:counts.filter(Boolean).sort().join('')};
+    for (const row of scenarios) {
+      if (roll.faces.length < row.min) continue;
+      row.eligible++;
+      if (row.test(pattern)) row.hits++;
+    }
+  }
+  return `<section><h2>Farkle game stats</h2><p>${games.length} completed virtual games · ${rolls.toLocaleString()} recorded rolls</p>
+    ${rolls ? `<p>Each rate uses rolls with enough dice for that combination. A roll can count in multiple rows.</p>
+    <table><thead><tr><th>Scenario</th><th>Hits / eligible rolls</th><th>Rate</th></tr></thead><tbody>${scenarios.map(row =>
+      `<tr><th scope="row">${row.label}</th><td>${row.hits.toLocaleString()} / ${row.eligible.toLocaleString()}</td><td>${row.eligible ? (100*row.hits/row.eligible).toFixed(1)+'%' : '—'}</td></tr>`).join('')}</tbody></table>` : '<p>Play a virtual game to see roll frequencies.</p>'}</section>`;
+}
+
 function farkleProfileStats(id, blitzStats) {
   const matches = state.farkle_games.filter(game => game.status === 'completed')
     .map(game => [game,game.board.players.find(player => player.account_id === id)])
@@ -409,5 +498,5 @@ function farkleProfileStats(id, blitzStats) {
     ['Forfeited after hot dice',sum('hotLoss')],['Biggest loss',Math.max(...counts.map(c => c.biggestLoss))],
   ];
   return overall+`<section class="panel"><h2>Farkle stats</h2><dl class="player-stats">
-    ${metrics.map(([label,value]) => `<div><dt>${label}</dt><dd>${value.toLocaleString()}</dd></div>`).join('')}</dl></section>`;
+    ${metrics.map(([label,value]) => `<div><dt>${label}</dt><dd>${value.toLocaleString()}</dd></div>`).join('')}</dl></section>`+playerScoringReview(matches);
 }
