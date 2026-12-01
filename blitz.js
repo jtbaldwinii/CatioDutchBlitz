@@ -20,7 +20,8 @@ let pendingConfirmation;
 const notice = message => { byId('notice').textContent = message; };
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
-let token = sessionStorage.getItem(storageKey);
+const deviceSession = typeof catioDeviceSession === 'undefined' ? null : catioDeviceSession;
+let token = sessionStorage.getItem(storageKey) ?? deviceSession?.read();
 let state;
 let page = 'Play';
 let selectedProfile;
@@ -103,11 +104,12 @@ function routeLinkedGame(next) {
 
 async function rpc(action, data = {}) {
   const pushAction = action.startsWith('turn_push_');
-  const endpoint = pushAction ? 'catio_turn_push' : action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
+  const rememberedLogin = action === 'login' && data.remember_device === true;
+  const endpoint = rememberedLogin ? 'catio_remembered_login' : pushAction ? 'catio_turn_push' : action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : pushAction ? action.slice('turn_push_'.length) : action, data:action === 'state' ? undefined : data, session_token:token }),
+    body: JSON.stringify(rememberedLogin ? {data} : { action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : pushAction ? action.slice('turn_push_'.length) : action, data:action === 'state' ? undefined : data, session_token:token }),
     signal: AbortSignal.timeout(12000),
     cache: 'no-store',
   });
@@ -120,6 +122,7 @@ async function rpc(action, data = {}) {
 
 function clearSession() {
   if (passphraseDialog.open) passphraseDialog.close();
+  deviceSession?.clear(token);
   token = null;
   state = undefined;
   displayed = undefined;
@@ -199,8 +202,10 @@ function auth() {
     : '<p>Ask a site administrator for a one-time recovery code.</p>' +
       field('Recovery code','code','text','required minlength="32" maxlength="32" autocapitalize="none" autocomplete="off"') +
       password('New passphrase','new-password');
+  const remember = authPage === 'login' && deviceSession
+    ? '<label class="check"><input type="checkbox" name="remember_device">Remember this device</label><p>Stay signed in for up to 7 days. Admin sign-ins last up to 8 hours.</p>' : '';
   content.innerHTML = `<section class="panel"><h2>${label}</h2><form data-action="${authPage}">
-    ${username()}${inputs}<button class="primary">${label}</button></form></section>`;
+    ${username()}${inputs}${remember}<button class="primary">${label}</button></form></section>`;
 }
 
 function roundStandings(game) {
@@ -665,8 +670,10 @@ async function mutate(action, data, form) {
     if (action === 'login') {
       token = result.token;
       sessionStorage.setItem(storageKey,token);
+      const couldRemember = !data.remember_device || deviceSession?.save(token,result.remembered_until);
       page = 'Play';
       await sync(true);
+      if (token && !couldRemember) notice('Signed in for this session. The device could not be remembered.');
     } else if (action === 'password' || action === 'logout') {
       clearSession();
       if (action === 'password') notice('Passphrase changed. Sign in again.');
@@ -949,6 +956,7 @@ content.addEventListener('submit', event => {
   let action = form.dataset.action;
   const values = new FormData(form);
   const data = Object.fromEntries(values);
+  if (action === 'login' && deviceSession && values.has('remember_device')) data.remember_device = true;
   if (action === 'farkle_start') {
     data.players = Array.from({length:8},(_,index) => data['seat'+index] === 'guest'
       ? {name:data['guest'+index]} : {id:data['seat'+index]}).filter(player => player.id || player.name !== undefined && player.name !== null);
@@ -1000,3 +1008,6 @@ sync(true);
 setInterval(() => sync(),3000);
 document.addEventListener('visibilitychange',() => sync());
 window.addEventListener('online',() => sync());
+window.addEventListener('storage',event => {
+  if (deviceSession?.changed(event,token)) clearSession();
+});

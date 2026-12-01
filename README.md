@@ -12,6 +12,8 @@ The game room includes Farkle alongside Dutch Blitz. Farkle records scoring roll
 
 Open [games.catioresort.com](https://games.catioresort.com) on your phone. On iPhone in Safari, choose Share, Add to Home Screen, then Open as Web App. On Android in Chrome, open the browser menu and choose the install option. Launch Catio Games from the black-cat icon. Both games require a connection.
 
+In Catio Games, select **Remember this device** when you sign in to stay signed in for up to seven days. Administrator sign-ins remain limited to eight hours. Use **Sign out** to remove the saved session. Sensitive actions still require confirmation.
+
 ## Technical documentation
 
 See [the living technical architecture](docs/ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) for documentation maintenance requirements.

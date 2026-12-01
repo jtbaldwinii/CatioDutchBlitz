@@ -17,6 +17,7 @@ GAMES_HEAD = """<meta name="theme-color" content="#f5dc86">
 <link rel="apple-touch-icon" href="/icons/catio-apple-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/catio-192.png">
 <script src="/turn-push.js" defer></script>
+<script src="/device-session.js" defer></script>
 <script src="/register-pwa.js" defer></script>
 """
 
