@@ -4,7 +4,7 @@ The app is served by GitHub Pages from `main` at [blitz.catioresort.com](https:/
 
 Players register with a reusable invitation code issued by a site administrator that expires after four hours. Players can sign in with their username and personal passphrase as soon as they redeem a valid invitation. Site administrator sessions expire after eight hours. Account status changes, invitation issuance, recovery-code issuance, and permanent game deletion require a fresh passphrase. Recovery codes are single-use. The game creator can enter scores for anyone on their roster, including guests. A round finishes after all scores arrive and exactly one player has an empty Blitz pile. Scores use played cards minus the Blitz cards left multiplied by the game penalty (1 or 2, default 2). The leaderboard groups completed results by registered account and credits tied winners.
 
-The configured Supabase project keeps player data in `blitz_v2`. The browser calls Supabase RPCs with the publishable key and its game session token. It checks for changes every three seconds while the tab is visible. The migration in `supabase/v2-release.sql` extends the preexisting v2 scoring and account schema. Run `supabase/functional-test.sql` against an isolated database with the relevant migrations to exercise account and scoring rules inside a rolled-back transaction.
+The configured Supabase project keeps player data in `blitz_v2`. The browser calls Supabase RPCs with the publishable key and its game session token. It checks for changes every three seconds while the tab is visible. The migration in `supabase/v2-release.sql` extends the preexisting v2 scoring and account schema.
 
 The game room includes Farkle alongside Dutch Blitz. Farkle records scoring rolls, hot dice, banked turns, and forfeited points. The server enforces the 500-point opening minimum and begins final turns at 10,000. Choose **Standard Final Round** (the default) or **Extended Overtime** at setup. In Extended Overtime, each new sole leader gives every other player another challenge in seating order. If the queue ends in a tie, tied leaders play a tiebreak. Rematches keep the selected rule. Both games offer a shareable PNG result card, with optional profile photos. No messages are sent automatically.
 
@@ -15,6 +15,18 @@ Open [games.catioresort.com](https://games.catioresort.com) on your phone. On iP
 In Catio Games, select **Remember this device** when you sign in to stay signed in for up to seven days. Administrator sign-ins remain limited to eight hours. Use **Sign out** to remove the saved session. Sensitive actions still require confirmation.
 
 In an active game, **Game readiness** shows who has opened the game and who marked themselves ready. The host can use **Notify players to join** to send an invitation to rostered players who enabled app notifications. Guests are managed by the host.
+
+## Run the SQL tests locally
+
+Install PostgreSQL 17 server tools with the `pgcrypto` and `uuid-ossp` extensions, then run:
+
+```sh
+bash supabase/test/run-sql-tests.sh
+```
+
+If PostgreSQL is installed but its commands are outside your PATH, set `PG_BIN` to its `bin` directory. The runner creates an empty database on a private local socket, loads the schema baseline and subsequent app migrations, and runs the functional and permissions suites. It uses fixture records and rolls back each suite. It does not require Supabase credentials, a network listener, or a production database connection.
+
+When changing the database, add subsequent application migrations to the runner in rollout order and add relevant permission assertions. See [the local SQL test setup](supabase/test/README.md) for what the baseline includes.
 
 ## Technical documentation
 

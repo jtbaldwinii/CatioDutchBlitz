@@ -107,7 +107,7 @@ Completed results are aggregated per registered player and game type. Tied wins 
 ## 8. Operations and release checklist
 - Publish frontend changes through GitHub Pages from `main`. Verify the app shell, linked assets, HTTPS and redirects. For domain incidents, check DNS, the Pages hostname binding, and certificate coverage in that order.
 - Apply database changes as version-controlled migrations; test in an isolated environment first, avoid destructive production changes, and plan recovery.
-- Run the [transactional functional checks](../supabase/functional-test.sql) against an isolated database with the relevant migrations. Smoke-test auth, host and guest scoring, stale state, completion, history, and sharing with two browser sessions. This review used read-only production inspection.
+- Run the [local SQL suites](../supabase/test/README.md) against a disposable PostgreSQL 17 cluster reconstructed from the schema-only baseline and later app migrations. They cover functional scoring and account workflows and check browser-role permissions. Smoke-test game synchronization and sharing with two browser sessions.
 - Keep UI scoring previews consistent with backend rules; test concurrent updates and stale state.
 - Verify all supported hostnames and origin-specific session behavior.
 - Never expose production credentials or player data in logs or public documentation.
@@ -116,9 +116,9 @@ Completed results are aggregated per registered player and game type. Tied wins 
 ## 9. Backlog and verification gaps
 
 - Verify opt-in Farkle push with two signed-in players on installed phones, including notification taps, opt-out, and physical-device coverage.
-- Reconcile the repository SQL with the live Supabase migration history for a reproducible rebuild. The live migration ledger starts with the initial schema and includes later Farkle and rematch changes. The repository contains incremental SQL and a functional test.
+- Maintain the [local schema baseline and migration list](../supabase/test/README.md) as the hosted application schema evolves. A full Supabase platform recreation, including secrets, Cron and Edge Functions, is a separate operational procedure.
 - Set up off-site daily encrypted exports and verify a recovery drill. The Free project has no Supabase scheduled backups. See [database backup operations](DATABASE_BACKUPS.md).
-- Review current RPC authorization coverage and concurrent scoring tests in an isolated environment. The architecture review inspected live definitions and metadata without exercising production writes.
+- Extend isolated concurrent scoring coverage, including stale game state and Dutch Blitz round completion edge cases.
 
 ## 10. Decision log
 | Date | Decision | Reason/status |
