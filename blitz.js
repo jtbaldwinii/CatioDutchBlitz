@@ -492,7 +492,7 @@ function play() {
         <h3>Finish early</h3><p>${results.length ? 'Record the standings from completed rounds as the final result.' : 'Complete at least one round to record a final result.'}</p>
         ${actionButton('Finish game early','finish',`data-id="${game.id}" ${results.length ? '' : 'disabled'}`)}
       </div><div>
-        <h3>Cancel game</h3><p>Remove this game from play and exclude it from the leaderboard and game history.</p>
+        <h3>Cancel game</h3><p>Remove this game from play and exclude it from the leaderboard and Dutch Blitz history.</p>
         <form data-action="cancel" data-game="${game.id}">
           ${password('Host passphrase','current-password')}
           <button class="primary">Cancel game</button><span role="alert"></span>
@@ -529,7 +529,7 @@ function completedPlayerStats(games) {
 
 function history(leaderboard) {
   const games = state.games.filter(game => game.status === 'completed');
-  if (!games.length) return `<section><h2>${leaderboard ? 'Blitz leaderboard' : 'Game history'}</h2><p>No completed games yet.</p></section>`;
+  if (!games.length) return `<section><h2>${leaderboard ? 'Blitz leaderboard' : 'Dutch Blitz history'}</h2><p>No completed games yet.</p></section>`;
   if (!leaderboard) {
     const active = state.games.some(game => game.status === 'active');
     const entries = games.map(game => {
@@ -545,7 +545,7 @@ function history(leaderboard) {
           ${actionButton('Delete game','delete_game',`data-id="${game.id}"`)}
         </div>` : ''}</article>`;
     });
-    return `<section><h2>Game history</h2><div class="history-list">${entries.join('')}</div></section>`;
+    return `<section><h2>Dutch Blitz history</h2><div class="history-list">${entries.join('')}</div></section>`;
   }
   const stats = completedPlayerStats(games);
   const rows = [...stats.values()].sort((a,b) => b.wins-a.wins || b.points-a.points || a.name.localeCompare(b.name)).slice(0,5);
@@ -723,7 +723,8 @@ function render() {
   displayed = JSON.stringify(state);
   const pages = ['Play','Farkle','Leaderboard','History','Profile'];
   if (state.me.admin) pages.push('Accounts');
-  nav.innerHTML = pages.map(label => actionButton(label === 'Play' ? 'Blitz' : label,'page',`data-page="${label}" aria-current="${page === label}"`)).join('') + actionButton('Sign out','logout');
+  const pageLabels = {Play: 'Blitz', History: 'Dutch Blitz history'};
+  nav.innerHTML = pages.map(label => actionButton(pageLabels[label] || label,'page',`data-page="${label}" aria-current="${page === label}"`)).join('') + actionButton('Sign out','logout');
   const farkleNav = ['Farkle','FarkleHistory','FarkleStats'].includes(page)
     ? `<div class="actions farkle-nav">${actionButton('Farkle play','page','data-page="Farkle"')}${actionButton('Farkle history','page','data-page="FarkleHistory"')}${actionButton('Game stats','page','data-page="FarkleStats"')}</div>` : '';
   content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
