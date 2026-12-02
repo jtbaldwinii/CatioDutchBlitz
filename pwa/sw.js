@@ -20,7 +20,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || request.mode !== 'navigate' ||
       new URL(request.url).origin !== self.location.origin) return;
 
-  event.respondWith(fetch(request).catch(async () => {
+  event.respondWith(fetch(request, {cache: 'no-store'}).catch(async () => {
     const cache = await caches.open(offlineCache);
     return await cache.match(offlinePage) ?? Response.error();
   }));

@@ -127,3 +127,5 @@ Completed results are aggregated per registered player and game type. Tied wins 
 | 2026-11-30 | Track additional hostnames separately from the deployed game room | DNS, Pages binding, and certificate coverage have independent status |
 | 2026-11-30 | Document architecture changes in same change set as implementation | Prevent documentation drift |
 | 2026-12-01 | Use Games as the canonical PWA origin with a Farkle entry point | Keep the established Blitz deployment and publish both games from one source repository |
+
+The Games build fingerprints the shell and published assets and puts that release ID in the HTML, script and stylesheet URLs, and version.json. The PWA checks the deployed ID on launch, resume, reconnect and every five minutes while visible. Players can also check manually. Reloading an available release is player-initiated to protect in-progress score entry. The service worker bypasses the HTTP cache on navigation.

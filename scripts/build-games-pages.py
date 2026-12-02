@@ -1,5 +1,8 @@
 """Build the Games Pages site from the shared app source."""
 import argparse
+import hashlib
+import json
+import re
 from pathlib import Path
 import shutil
 
@@ -36,6 +39,21 @@ def build(destination):
         raise ValueError("Expected a single script directive and app script marker")
     shell = shell.replace(policy, policy + " manifest-src 'self'; worker-src 'self';")
     shell = shell.replace(scripts, GAMES_HEAD + scripts, 1)
+    shell = shell.replace("connect-src https:", "connect-src 'self' https:")
+    digest = hashlib.sha256(shell.encode())
+    for asset in sorted(destination.rglob("*")):
+        if asset.is_file():
+            digest.update(asset.relative_to(destination).as_posix().encode())
+            digest.update(hashlib.sha256(asset.read_bytes()).digest())
+    version = digest.hexdigest()[:12]
+    shell = re.sub(r'((?:src|href)="[^"]+\.(?:js|css))(?:\?v=[^"]+)?"', rf'\1?v={version}"', shell)
+    footer = f"""<footer id="app-version" data-version="{version}">
+      <small>Running {version} · <span id="deployed-version" role="status">Checking deployment…</span></small>
+      <button type="button" id="check-version">Check for update</button>
+      <button type="button" id="apply-version" hidden>Load update</button>
+    </footer>"""
+    shell = shell.replace("</main>", footer + "\n</main>")
+    (destination / "version.json").write_text(json.dumps({"version": version}), encoding="utf-8")
     (destination / "index.html").write_text(shell, encoding="utf-8")
 
 
