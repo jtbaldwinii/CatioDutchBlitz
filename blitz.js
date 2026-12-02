@@ -721,13 +721,18 @@ function render() {
     return;
   }
   displayed = JSON.stringify(state);
-  const pages = ['Play','Farkle','Leaderboard','History','Profile'];
+  const pages = ['Play','Farkle','Leaderboard','Profile'];
   if (state.me.admin) pages.push('Accounts');
-  const pageLabels = {Play: 'Blitz', History: 'Dutch Blitz history'};
-  nav.innerHTML = pages.map(label => actionButton(pageLabels[label] || label,'page',`data-page="${label}" aria-current="${page === label}"`)).join('') + actionButton('Sign out','logout');
-  const farkleNav = ['Farkle','FarkleHistory','FarkleStats'].includes(page)
-    ? `<div class="actions farkle-nav">${actionButton('Farkle play','page','data-page="Farkle"')}${actionButton('Farkle history','page','data-page="FarkleHistory"')}${actionButton('Game stats','page','data-page="FarkleStats"')}</div>` : '';
-  content.innerHTML = farkleNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  const sections = {History:'Play', FarkleHistory:'Farkle', FarkleStats:'Farkle'};
+  const section = sections[page] || page;
+  nav.innerHTML = pages.map(label => actionButton(label === 'Play' ? 'Blitz' : label,'page',`data-page="${label}" aria-current="${section === label}"`)).join('') + actionButton('Sign out','logout');
+  const gamePages = {
+    Play: [['Play','Blitz play'], ['History','Blitz history']],
+    Farkle: [['Farkle','Farkle play'], ['FarkleHistory','Farkle history'], ['FarkleStats','Game stats']]
+  };
+  const gameNav = gamePages[section]
+    ? `<div class="actions farkle-nav">${gamePages[section].map(([target,label]) => actionButton(label,'page',`data-page="${target}" aria-current="${page === target}"`)).join('')}</div>` : '';
+  content.innerHTML = gameNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
   void refreshTurnPush(content.querySelector('[data-turn-push]'));
   void refreshReadiness();
   const setup = content.querySelector('form[data-action=start],form[data-action=farkle_start]');
