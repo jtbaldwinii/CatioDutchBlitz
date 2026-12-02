@@ -112,13 +112,11 @@ function farkleStandings(game) {
 
 function farkleTurnHistory(game) {
   if (!game.board.turns.length) return '';
-  return `<details><summary>Turn and roll history</summary>
-    ${[...game.board.turns].reverse().map((turn, index) => `<div class="round-result">
-      <h4>Turn ${game.board.turns.length-index} · ${escape(game.board.players[turn.player].name)}</h4>
-      <p>${turn.farkle ? `Farkle${turn.rolls.some(roll => roll.hot) ? ' after hot dice' : ''} · ${turn.forfeited.toLocaleString()} forfeited · 0 banked`
-        : `${turn.banked.toLocaleString()} banked`}</p>
+  return `<details class="history-log" data-disclosure="turns-${escape(game.id)}"><summary>Turn and roll history <small>${game.board.turns.length}</small></summary>
+    ${[...game.board.turns].reverse().map((turn, index) => `<details class="turn-record ${turn.farkle ? 'bust' : 'bank'}" data-disclosure="turn-${escape(game.id)}-${game.board.turns.length-index}"><summary><strong>Turn ${game.board.turns.length-index} · ${escape(game.board.players[turn.player].name)}</strong> <span>${turn.farkle ? `Farkle${turn.rolls.some(roll => roll.hot) ? ' after hot dice' : ''} · ${turn.forfeited.toLocaleString()} forfeited · 0 banked`
+        : `${turn.banked.toLocaleString()} banked`}</span></summary>
       <ol>${turn.rolls.map(roll => `<li>${roll.farkle ? 'Farkle' : roll.points.toLocaleString()+(roll.hot ? ' · Hot dice' : '')}${roll.faces ? ` · Rolled ${roll.faces.join(', ')}${roll.kept ? ` · Kept ${roll.kept.map(index => roll.faces[index]).join(', ')}` : ''}` : ''}</li>`).join('')}</ol>
-    </div>`).join('')}</details>`;
+    </details>`).join('')}</details>`;
 }
 
 function farkleHighlights(game) {
@@ -339,6 +337,7 @@ function farklePlay() {
   const virtual = game.board.mode === 'virtual';
   const pendingBust = game.board.pending_bust;
   const playing = preview || game.board.dice || rolls.length || pendingBust;
+  const started = Boolean(playing || game.board.turns.length);
   const bustPanel = pendingBust ? `<div class="farkle-bust" aria-label="Farkle result">
     <h3>${escape(player.name)} Farkled</h3>
     ${pendingBust.faces ? `<div class="virtual-dice" aria-label="Failed roll">${pendingBust.faces.map(face => virtualDie(face)).join('')}</div>` : ''}
@@ -347,7 +346,7 @@ function farklePlay() {
       : '<p>Waiting for the active player or host to continue.</p>'}
   </div>` : '';
   return `<section class="farkle-play">
-    ${gameReadiness('farkle',game)}
+    ${started ? '' : gameReadiness('farkle',game)}
     ${farkleStandings(game)}
     <div class="farkle-turn-area">
     ${lastFarkleTurn(game.board)}
@@ -374,6 +373,7 @@ function farklePlay() {
     <div class="actions game-share">${shareGameButton('farkle',game.id)}</div>
     ${farkleTurnHistory(game)}
     ${host && !preview ? `<div class="actions">${game.can_undo ? farkleControl('Undo last action','farkle_undo',game) : ''}${farkleControl('Finish game early','farkle_finish',game) + farkleControl('Cancel game','farkle_cancel',game)}</div>` : ''}
+    ${started ? gameReadiness('farkle',game,true) : ''}
   </section>`;
 }
 

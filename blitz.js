@@ -271,7 +271,7 @@ function standings(game, last, final = false) {
 
 function rounds(game, results = roundStandings(game)) {
   if (!results.length) return '';
-  return `<details><summary>Round-by-round standings</summary>${[...results].reverse().map(round => `<div class="round-result">
+  return `<details class="history-log" data-disclosure="blitz-history-${escape(game.id)}"><summary>Round-by-round standings <small>${results.length}</small></summary>${[...results].reverse().map(round => `<div class="round-result">
     <h4>After round ${round.number}</h4>
     <p>${leaderNames(round.leaders)} ${round.leaders.length === 1 ? 'leading' : 'tied for the lead'}</p>
     <ul>${round.ranked.map(player => `<li>${playerProfileLink(player.player_id,player.display_name)} <strong>${round.totals.get(player.id)}</strong>
@@ -360,12 +360,13 @@ function fillRematchForm(form,game) {
   }
 }
 
-function gameReadiness(kind,game) {
+function gameReadiness(kind,game,compact = false) {
   if (game.status !== 'active') return '';
   const players = readinessRoster(kind,game);
   if (game.host_id !== state.me.id && !players.some(player => player.id === state.me.id)) return '';
-  return `<section class="panel" data-game-readiness data-kind="${kind}" data-game="${escape(game.id)}">
-    <h3>Game readiness</h3><div data-readiness-content><p>Checking who’s here…</p></div></section>`;
+  const tag = compact ? 'details' : 'section';
+  return `<${tag} class="${compact ? 'readiness-footer' : 'panel'}" data-disclosure="ready-${kind}-${escape(game.id)}" data-game-readiness data-kind="${kind}" data-game="${escape(game.id)}">
+    ${compact ? '<summary>Game readiness</summary>' : '<h3>Game readiness</h3>'}<div data-readiness-content><p>Checking who’s here…</p></div></${tag}>`;
 }
 
 function readinessRoster(kind,game) {
@@ -476,11 +477,12 @@ function play() {
         ${field('Left','remaining','number',`required min="0" max="10" inputmode="numeric" aria-label="Cards left" value="${escape(remaining)}" ${remaining != null && remaining !== '' && Number(remaining) === 0 ? 'class="blitz-zero"' : ''}`)}</div>
         <button class="primary" aria-label="${score ? 'Update score' : 'Submit score'} for ${escape(player.display_name)}"><span class="score-full-label">${score ? 'Update score' : 'Submit score'}</span><span class="score-short-label">${score ? 'Update' : 'Submit'}</span></button><p class="score-error" role="alert"></p></form>` : ''}</article>`;
   }).join('');
+  const started = round.number > 1 || round.scores.length > 0;
   const ready = round.scores.length === game.participants.length;
   return `<section class="active-game"><div class="round-header"><h2>Round ${round.number}</h2><p>${round.scores.length} of ${game.participants.length} scores submitted</p>
     <p class="mobile-round-summary">Target ${game.target}${game.blitz_penalty === 1 ? ' · −1 per card left' : ''}${last ? ` · ${leaderNames(last.leaders)} ${last.leaders.length > 1 ? 'tied' : 'leads'} at ${last.totals.get(last.leaders[0].id)}` : ''}</p>
     ${game.blitz_penalty ? `<p class="scoring-note desktop-scoring-note">−${game.blitz_penalty} per card left in the Blitz pile · 0-point minimum</p>` : ''}${gameTiming(game)}</div>
-    ${gameReadiness('blitz',game)}
+    ${started ? '' : gameReadiness('blitz',game)}
     ${standings(game, last)}
     ${ready ? '<p>Exactly one player must report zero cards left in their Blitz pile. Update the scores to finish the round.</p>' : ''}
     <div class="actions game-share">${shareGameButton('blitz',game.id)}</div>
@@ -498,7 +500,7 @@ function play() {
           <button class="primary">Cancel game</button><span role="alert"></span>
         </form>
       </div></div>
-    </details>` : ''}</section>`;
+    </details>` : ''}${started ? gameReadiness('blitz',game,true) : ''}</section>`;
 }
 
 function completedPlayerStats(games) {
@@ -732,7 +734,11 @@ function render() {
   };
   const gameNav = gamePages[section]
     ? `<div class="actions farkle-nav">${gamePages[section].map(([target,label]) => actionButton(label,'page',`data-page="${target}" aria-current="${page === target}"`)).join('')}</div>` : '';
+  const expanded = new Set(Array.from(content.querySelectorAll('details[data-disclosure][open]'), detail => detail.dataset.disclosure));
   content.innerHTML = gameNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  for (const detail of content.querySelectorAll('details[data-disclosure]')) {
+    if (expanded.has(detail.dataset.disclosure)) detail.open = true;
+  }
   void refreshTurnPush(content.querySelector('[data-turn-push]'));
   void refreshReadiness();
   const setup = content.querySelector('form[data-action=start],form[data-action=farkle_start]');

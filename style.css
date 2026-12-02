@@ -286,3 +286,13 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .achievement-art{flex:0 0 48px;width:48px;height:48px;object-fit:cover;border-radius:8px;background:#f7ebd1}
 #award-announcement .achievement-celebration{display:flex;gap:12px;align-items:center;text-align:left}
 .game-achievements{margin:12px 0}
+
+.history-log,.readiness-footer{margin-block:10px}
+.history-log summary,.readiness-footer summary{cursor:pointer;padding:6px 0}
+.history-log>summary,.readiness-footer>summary{font-weight:700}
+.history-log>summary small{display:inline-block;padding:0 6px;border-radius:8px;background:#efe4cb;font-variant-numeric:tabular-nums}
+.history-log .round-result,.turn-record{margin-block:4px;padding:3px 8px;border-left:3px solid #398078;background:#f5f8f4}
+.turn-record.bust{border-color:#af573d;background:#fbf3ed}
+.turn-record summary span{font-size:.85em}
+.turn-record ol{margin:2px 0 6px;padding-left:22px}
+.readiness-footer{border-top:1px solid var(--line);font-size:.9rem}
