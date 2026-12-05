@@ -364,9 +364,12 @@ function farklePlay() {
         ${actionButton('⚄ +50','farkle_add_points','data-points="50" aria-label="Add five die, 50 points"')}
         ${actionButton('Clear','farkle_clear_points','aria-label="Clear roll points"')}
       </div>
-      <details class="special-rolls"><summary>Special rolls</summary><div class="actions">
-        ${specialRolls.map(([name,points]) => actionButton(`${name} · ${points.toLocaleString()}`,'farkle_preset',`data-points="${points}"`)).join('')}
-      </div></details>
+      <div class="special-rolls" role="group" aria-label="Special rolls">
+        <strong>Special rolls</strong>
+        <div class="special-roll-buttons">
+          ${specialRolls.map(([name,points],index) => actionButton(`<span>${['4 of a kind','5 of a kind','6 of a kind','Straight','3 pairs','4 + pair','2 triplets'][index]}</span><small>${points.toLocaleString()}</small>`,'farkle_preset',`data-points="${points}" aria-label="${name}, ${points} points"`)).join('')}
+        </div>
+      </div>
       <label class="check"><input name="hot" type="checkbox" ${drafts.get('farkle/'+game.id+'/'+game.version)?.hot ? 'checked' : ''}> Hot dice</label>
       <div class="actions"><button class="primary" name="choice" value="farkle_roll">Save roll</button>
         <button name="choice" value="farkle_bank">Bank</button>
