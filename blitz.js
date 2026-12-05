@@ -289,6 +289,14 @@ function deckMarker(player) {
     <span>${color} ${symbol[0]}</span></span>`;
 }
 
+function scoreDeckArt(player) {
+  const color = deckColors[player.deck_color];
+  const symbol = deckSymbols[player.deck_symbol];
+  if (!color || !symbol) return '';
+  return `<span class="deck-marker score-deck-art" data-color="${player.deck_color}" role="img" aria-label="${color} ${symbol[0]}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${symbol[1]}"/></svg></span>`;
+}
+
 function gameDecks(game) {
   return (game.deck_packs ?? ['green']).flatMap(pack => deckPacks[pack]?.decks ?? []);
 }
@@ -469,7 +477,7 @@ function play() {
     const id = `${game.id}/${round.number}/${player.id}`;
     const draft = drafts.get(id);
     const remaining = draft?.remaining ?? score?.remaining;
-    return `<article class="card score-card"><div class="score-player"><h3>${escape(player.display_name)}${player.player_id ? '' : ' <span class="pill">Guest</span>'} ${deckMarker(player)}</h3>
+    return `<article class="card score-card">${scoreDeckArt(player)}<div class="score-player"><h3>${escape(player.display_name)}${player.player_id ? '' : ' <span class="pill">Guest</span>'}</h3>
       <p class="muted">${score ? `Round score submitted · ${signed(score.points)} points${score.remaining === 0 ? ' · Blitz' : ''}` : 'Waiting for score'}</p>
       <p class="mobile-player-total">${last?.totals.get(player.id) ?? 0} pts · ${blitzCount(last?.blitzes.get(player.id) ?? 0)}</p></div>
       ${host || player.player_id === state.me.id ? `<form data-action="score" data-draft="${id}" data-game="${game.id}" data-round="${round.number}" data-player="${player.id}">
