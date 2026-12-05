@@ -359,6 +359,11 @@ function farklePlay() {
     ${bustPanel}
     ${pendingBust ? '' : virtual ? virtualDiceEntry(game,canScore,subtotal,preview?.roll) : canScore ? `<form class="farkle-entry" data-action="farkle_turn" data-game="${escape(game.id)}" data-version="${game.version}" data-draft="farkle/${escape(game.id)}/${game.version}">
       ${field('Points from this roll','points','number',`min="50" max="10000" step="50" inputmode="numeric" value="${escape(drafts.get('farkle/'+game.id+'/'+game.version)?.points)}"`)}
+      <div class="actions" role="group" aria-label="Quick score entry">
+        ${actionButton('⚀ +100','farkle_add_points','data-points="100" aria-label="Add one die, 100 points"')}
+        ${actionButton('⚄ +50','farkle_add_points','data-points="50" aria-label="Add five die, 50 points"')}
+        ${actionButton('Clear','farkle_clear_points','aria-label="Clear roll points"')}
+      </div>
       <details class="special-rolls"><summary>Special rolls</summary><div class="actions">
         ${specialRolls.map(([name,points]) => actionButton(`${name} · ${points.toLocaleString()}`,'farkle_preset',`data-points="${points}"`)).join('')}
       </div></details>
