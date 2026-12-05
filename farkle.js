@@ -105,7 +105,7 @@ function farkleStandings(game) {
         ${completed && leading ? '<span class="lead-label">Winner</span>' : ''}</div>
         <strong class="standing-total">${player.score.toLocaleString()}</strong>
         ${completed ? `<span class="round-delta">${counts.hot} hot dice · ${counts.forfeited.toLocaleString()} forfeited</span>`
-          : !player.opened ? '<span class="round-delta">Needs 500 to start</span>' : ''}
+          : `<span class="round-delta">${player.score < players[0].score ? `${(players[0].score-player.score).toLocaleString()} behind` : leading ? 'Leader' : ''}${!player.opened ? `${player.score < players[0].score || leading ? ' · ' : ''}Needs 500 to start` : ''}</span>`}
       </li>`;
     }).join('')}</ul></div>`;
 }
