@@ -146,7 +146,7 @@ function paintShareCard(canvas,data,photos,heading,awardArt = new Map()) {
   const rowHeight = 137;
   canvas.width = 900;
   const headingHeight = heading ? Math.round(900*heading.height/heading.width) : 220;
-  canvas.height = headingHeight+31+(data.highlights?.length ?? 0)*80 + winners*heroHeight + (data.players.length-winners)*rowHeight;
+  canvas.height = headingHeight+31+(data.highlights ?? []).reduce((height,h) => height+(h.description ? 116 : 80),0) + winners*heroHeight + (data.players.length-winners)*rowHeight;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#f7ebd1';
   ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -188,7 +188,10 @@ function paintShareCard(canvas,data,photos,heading,awardArt = new Map()) {
     if (image) ctx.drawImage(image,44,y+8,58,58);
     drawShareText(ctx,highlight.label,textX,y+27,856-textX,24,'#a24724');
     drawShareText(ctx,highlight.text,textX,y+63,856-textX,32,'#174740');
-    y += 80;
+    if (highlight.description) {
+      drawShareText(ctx,highlight.description,textX,y+94,856-textX,24,'#514734','system-ui, sans-serif');
+    }
+    y += highlight.description ? 116 : 80;
   }
   addPrintGrain(ctx,canvas.width,canvas.height);
 }
