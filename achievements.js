@@ -106,7 +106,7 @@ function updateAwards(room,previous) {
   const fresh = events.filter(e => e.announce && !old.has(e.key) && e.type === (page === 'Play' ? 'blitz' : 'farkle'));
   if (!fresh.length) return;
   const region = byId('award-announcement');
-  region.innerHTML = fresh.map(e => `<div class="achievement-celebration">${achievementImage(e.badge)}<span><b>${achievements[e.badge][0]}</b><br>${escape(e.name)}</span></div>`).join('');
+  region.innerHTML = fresh.map(e => `<div class="achievement-celebration">${achievementImage(e.badge)}<span><b>${achievements[e.badge][0]}</b><br>${escape(e.name)}<span class="achievement-description">${escape(achievements[e.badge][1])}</span></span></div>`).join('');
   clearTimeout(awardTimer);
   awardTimer = setTimeout(() => region.replaceChildren(),3500);
 }
@@ -120,13 +120,13 @@ function profileAwards(id) {
 
 function summaryAwards(id) {
   const events = awardEvents.filter(e => e.game === id && (e.first || e.announce));
-  return events.map(e => ({badge:e.badge,label:'Achievement · '+achievements[e.badge][0],text:e.name}));
+  return events.map(e => ({badge:e.badge,label:'Achievement · '+achievements[e.badge][0],text:e.name,description:achievements[e.badge][1]}));
 }
 
 function resultAchievements(id) {
  const awards = summaryAwards(id);
  if (!awards.length) return '';
  return `<section class="game-achievements"><h3>Achievements</h3><ul class="achievement-list">
-   ${awards.map(award => `<li>${achievementImage(award.badge)}<span><strong>${achievements[award.badge][0]}</strong><br>${escape(award.text)}</span></li>`).join('')}
+   ${awards.map(award => `<li>${achievementImage(award.badge)}<span><strong>${achievements[award.badge][0]}</strong><br>${escape(award.text)}<span class="achievement-description">${escape(award.description)}</span></span></li>`).join('')}
    </ul></section>`;
 }
