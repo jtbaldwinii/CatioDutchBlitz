@@ -852,8 +852,7 @@ document.addEventListener('click', async event => {
     const field = button.closest('form').elements.points;
     field.value = button.dataset.points;
     field.dispatchEvent(new Event('input',{bubbles:true}));
-    button.closest('details').open = false;
-    field.focus();
+    // Keep the numeric keyboard closed when using a scoring preset.
     return;
   }
   if (action === 'farkle_finish' && !confirm('Finish this game using the banked scores? Unbanked points will be discarded.')) return;
