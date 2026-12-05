@@ -837,6 +837,17 @@ document.addEventListener('click', async event => {
     render();
     return;
   }
+  if (action === 'farkle_add_points' || action === 'farkle_clear_points') {
+    const field = button.closest('form').elements.points;
+    if (action === 'farkle_clear_points') field.value = '';
+    else {
+      const next = (field.valueAsNumber || 0) + Number(button.dataset.points);
+      if (next > Number(field.max)) return;
+      field.value = next;
+    }
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+    return;
+  }
   if (action === 'farkle_preset') {
     const field = button.closest('form').elements.points;
     field.value = button.dataset.points;
