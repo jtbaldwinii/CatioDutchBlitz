@@ -260,8 +260,9 @@ function standings(game, last, final = false) {
       const leading = last?.leaders.includes(player);
       const tied = last?.leaders.length > 1;
       const label = final ? (tied ? 'Co-winner' : 'Winner') : (tied ? 'Tied lead' : 'Leader');
-      return `<li class="${leading ? 'standing leading' : 'standing'}">
-        <div class="standing-name">${final ? playerProfileLink(player.player_id,player.display_name,true) : escape(player.display_name)}${leading ? ` <span class="lead-label">${label}</span>` : ''} ${deckMarker(player)}</div>
+      return `<li class="${leading ? 'standing leading' : 'standing'}${final ? '' : ' blitz-standing-art'}">
+        ${final ? '' : scoreDeckArt(player)}
+        <div class="standing-name">${final ? playerProfileLink(player.player_id,player.display_name,true) : escape(player.display_name)}${leading ? ` <span class="lead-label">${label}</span>` : ''}${final ? ` ${deckMarker(player)}` : ''}</div>
         <strong class="standing-total">${last?.totals.get(player.id) ?? 0}</strong>
         <span class="blitz-count">${blitzCount(last?.blitzes.get(player.id) ?? 0)}</span>
         ${last ? `<span class="round-delta">${signed(last.points.get(player.id) ?? 0)} last round</span>` : ''}
@@ -477,7 +478,7 @@ function play() {
     const id = `${game.id}/${round.number}/${player.id}`;
     const draft = drafts.get(id);
     const remaining = draft?.remaining ?? score?.remaining;
-    return `<article class="card score-card">${scoreDeckArt(player)}<div class="score-player"><h3>${escape(player.display_name)}${player.player_id ? '' : ' <span class="pill">Guest</span>'}</h3>
+    return `<article class="card score-card"><div class="score-player"><h3>${escape(player.display_name)}${player.player_id ? '' : ' <span class="pill">Guest</span>'} ${deckMarker(player)}</h3>
       <p class="muted">${score ? `Round score submitted · ${signed(score.points)} points${score.remaining === 0 ? ' · Blitz' : ''}` : 'Waiting for score'}</p>
       <p class="mobile-player-total">${last?.totals.get(player.id) ?? 0} pts · ${blitzCount(last?.blitzes.get(player.id) ?? 0)}</p></div>
       ${host || player.player_id === state.me.id ? `<form data-action="score" data-draft="${id}" data-game="${game.id}" data-round="${round.number}" data-player="${player.id}">
