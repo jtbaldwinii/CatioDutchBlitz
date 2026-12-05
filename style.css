@@ -141,7 +141,12 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .farkle-entry{gap:6px}
 .farkle-entry>label:first-child{max-width:300px}
 .farkle-entry [role=alert]:empty,.farkle-roster~[role=alert]:empty,#share-result-status:empty{display:none}
-.special-rolls{margin-top:0}
+.special-rolls{margin-top:0;display:grid;gap:4px}
+.special-rolls>strong{font-size:13px;color:var(--teal)}
+.special-roll-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.special-roll-buttons button{display:grid;align-content:center;gap:2px;margin:0;padding:4px 2px;min-height:44px;font-size:12px;line-height:1.15}
+.special-roll-buttons button small{font-size:11px;letter-spacing:0;color:inherit}
+@media(max-width:340px){.special-roll-buttons{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #share-results-dialog{width:min(500px,calc(100% - 24px));padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--cream);color:var(--ink)}
 #share-results-dialog::backdrop{background:#302c2577}
 #result-card-canvas{display:block;max-width:100%;max-height:60vh;width:auto;height:auto;margin:auto;border-radius:8px}
