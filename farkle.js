@@ -55,7 +55,7 @@ function farkleEndgameLabel(board) {
 
 function farkleNewGame() {
   const choices = state.players.filter(player => player.status === 'approved');
-  const options = choices.map(player => `<option value="${escape(player.id)}">${escape(player.name)} (@${escape(player.username)})</option>`).join('');
+  const options = choices.filter(player=>player.id!==state.me.id).map(player => `<option value="${escape(player.id)}">${escape(player.name)} (@${escape(player.username)})</option>`).join('');
   return `<section><h2>New Farkle game</h2><form data-action="farkle_start">
     <label>Dice type<select name="mode"><option value="physical">Physical dice</option><option value="virtual" selected>Virtual dice</option></select></label>
     <label>Endgame rule<select name="endgame_rule" aria-describedby="farkle-endgame-help">
@@ -65,10 +65,8 @@ function farkleNewGame() {
     <p id="farkle-endgame-help" class="scoring-note">At 10,000 points, everyone else gets a final turn. In Extended Overtime, a new sole leader gives everyone else another turn.</p>
     <fieldset class="farkle-roster"><legend>Players in turn order</legend>
       ${Array.from({length:8},(_,index) => `<div class="farkle-seat">
-        <label>Seat ${index+1}<select name="seat${index}">
-          <option value="">Empty</option>${index ? options : options.replace('value="'+escape(state.me.id)+'"','value="'+escape(state.me.id)+'" selected')}<option value="guest">Guest</option>
-        </select></label>
-        <label class="farkle-guest">Guest name<input name="guest${index}" maxlength="40"></label>
+        ${index===0 ? `<label class="check"><input type="checkbox" checked disabled> ${escape(state.me.name)} <span class="muted">(Host · you · Seat 1)</span></label><input type="hidden" name="seat0" value="${escape(state.me.id)}">` : `<label>Seat ${index+1}<select name="seat${index}"><option value="">Empty</option>${options}<option value="guest">Guest</option></select></label>`}
+        ${index===0?"":`<label class="farkle-guest">Guest name<input name="guest${index}" maxlength="40"></label>`}
       </div>`).join('')}
     </fieldset>
     <p>Bank 500 points to get on the board.</p>
