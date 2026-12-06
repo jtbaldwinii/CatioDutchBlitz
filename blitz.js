@@ -750,7 +750,7 @@ function render() {
   const expanded = new Set(Array.from(content.querySelectorAll('details[data-disclosure][open]'), detail => detail.dataset.disclosure));
   content.innerHTML = gameNav + ({Flip7:flipPlay,Flip7History:flipHistory,Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
   for (const detail of content.querySelectorAll('details[data-disclosure]')) {
-    if (expanded.has(detail.dataset.disclosure)) detail.open = true;
+    if (expanded.has(detail.dataset.disclosure) && !detail.dataset.disclosure.startsWith('flip-entry-')) detail.open = true;
   }
   void refreshTurnPush(content.querySelector('[data-turn-push]'));
   void refreshReadiness();
@@ -773,14 +773,7 @@ async function mutate(action, data, form) {
     if (action === 'photo') data = {photo:form ? saveProfileCrop(form) : null};
     let result;
     if (action === 'flip7_score') {
-      const previous = state.flip7_games?.find(g=>g.id===data.game);
-      const round = Number(form.closest('section').querySelector('[data-flip-status]').dataset.round);
-      const original = JSON.stringify(previous?.pending[data.seat] ?? null);
-      const fresh = (await rpc('flip7_list')).find(g=>g.id===data.game);
-      if (!fresh || fresh.status!=='active' || fresh.rounds.length!==round) throw Error('Round changed. Refresh before submitting.');
-      if (JSON.stringify(fresh.pending[data.seat]??null)!==original) throw Error('This player’s score changed on another device. Refresh before editing it.');
-      data.version=fresh.version;
-      result=await rpc(action,data);
+      result = await rpc(action,data);
     } else result = await rpc(action,data);
     rematches.delete(action);
     if (form === passphraseForm) passphraseDialog.close();
