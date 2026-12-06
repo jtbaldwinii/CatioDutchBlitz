@@ -366,3 +366,12 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 @media(min-width:800px){.online-table .online-seat{grid-template-columns:minmax(0,24%) minmax(0,1fr) 88px}.online-table .online-seat-score{width:88px}.online-table .online-card{width:34px;height:46px;min-width:34px;min-height:46px;flex-basis:34px}}
 
 .online-risk{display:block;font-size:.72rem;font-weight:700;line-height:1.2;margin-top:3px;color:inherit}.online-focus .online-risk{font-size:.85rem}
+
+/* Recipient label and playful frost decoration without affecting card alignment. */
+.online-deal-float{text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px;max-width:80vw}
+.online-deal-recipient{background:#254b49;color:#fff8e8;font-weight:700;font-size:.92rem;line-height:1.2;padding:6px 12px;border:1px solid #f6dc86;border-radius:16px;box-shadow:0 2px 8px #0005;max-width:75vw;overflow-wrap:anywhere}
+.online-seat.online-status-frozen{position:relative;isolation:isolate;overflow:hidden}
+.online-seat.online-status-frozen::before{content:"";position:absolute;top:0;left:0;right:0;height:10px;background:#f0fbff;clip-path:polygon(0 0,100% 0,100% 35%,95% 35%,92% 100%,89% 35%,81% 35%,78% 76%,75% 35%,66% 35%,63% 100%,60% 35%,49% 35%,46% 80%,43% 35%,32% 35%,29% 100%,26% 35%,16% 35%,13% 75%,10% 35%,0 35%);pointer-events:none;z-index:1}
+.online-seat.online-status-frozen .online-seat-identity p::before{content:"❄ ";color:#437b9a;font-size:1.1em}
+.online-seat.online-status-frozen .online-seat-heading,.online-seat.online-status-frozen .online-hand,.online-seat.online-status-frozen .online-seat-score{position:relative;z-index:2}
+.online-seat.online-status-frozen{background-image:linear-gradient(155deg,#f5fcff88 0%,transparent 55%)}
