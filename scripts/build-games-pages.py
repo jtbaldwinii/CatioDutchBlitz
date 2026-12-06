@@ -13,6 +13,7 @@ APP_ASSETS = (
     "farkle-heading.jpg",
     "farkle.js",
     "flip7.js",
+    "flip7-online.js",
     "results-share.js",
     "style.css",
 )
