@@ -386,3 +386,5 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .online-risk{display:inline-block;max-width:100%;box-sizing:border-box;border-radius:5px;padding:3px 5px;margin-top:3px;font-size:.7rem;font-weight:700;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .online-risk.risk-low{background:#c6dfc4;color:#245c32}.online-risk.risk-moderate{background:#f0cf72;color:#6b4b08}.online-risk.risk-high{background:#efb181;color:#853d17}.online-risk.risk-very-high{background:#a62d38;color:#fff}
 .online-focus .online-risk{font-size:.85rem}
+
+.online-bot-personality{display:block;font-size:.68rem;line-height:1.2;font-weight:600;opacity:.85;margin-top:2px;overflow-wrap:anywhere}
