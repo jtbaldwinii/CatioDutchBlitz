@@ -739,18 +739,18 @@ function render() {
   displayed = JSON.stringify(state);
   const pages = ['Play','Farkle','Flip7','Leaderboard','Profile'];
   if (state.me.admin) pages.push('Accounts');
-  const sections = {History:'Play', FarkleHistory:'Farkle', FarkleStats:'Farkle',Flip7History:'Flip7'};
+  const sections = {History:'Play', FarkleHistory:'Farkle', FarkleStats:'Farkle',Flip7History:'Flip7',Flip7Online:'Flip7'};
   const section = sections[page] || page;
   nav.innerHTML = pages.map(label => actionButton(label === 'Play' ? 'Blitz' : label === 'Flip7' ? 'Flip 7' : label,'page',`data-page="${label}" aria-current="${section === label}"`)).join('') + actionButton('Sign out','logout');
   const gamePages = {
     Play: [['Play','Blitz play'], ['History','Blitz history']],
-    Flip7: [['Flip7','Flip 7 play'],['Flip7History','Flip 7 history']],
+    Flip7: [['Flip7','Flip 7 play'],['Flip7History','Flip 7 history'],['Flip7Online','Online Beta']],
     Farkle: [['Farkle','Farkle play'], ['FarkleHistory','Farkle history'], ['FarkleStats','Game stats']]
   };
   const gameNav = gamePages[section]
     ? `<div class="actions farkle-nav">${gamePages[section].map(([target,label]) => actionButton(label,'page',`data-page="${target}" aria-current="${page === target}"`)).join('')}</div>` : '';
   const expanded = new Set(Array.from(content.querySelectorAll('details[data-disclosure][open]'), detail => detail.dataset.disclosure));
-  content.innerHTML = gameNav + ({Flip7:flipPlay,Flip7History:flipHistory,Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  content.innerHTML = gameNav + ({Flip7:flipPlay,Flip7Online:onlinePlay,Flip7History:flipHistory,Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
   for (const detail of content.querySelectorAll('details[data-disclosure]')) {
     if (expanded.has(detail.dataset.disclosure) && (!detail.dataset.disclosure.startsWith('flip-entry-') || detail.querySelector('.flip-save-status')?.textContent === 'Awaiting score' || detail.querySelector('.flip-save-status')?.textContent === 'Reopened — confirm score')) detail.open = true;
   }
@@ -958,6 +958,7 @@ document.addEventListener('click', async event => {
     if (action === 'auth') authPage = button.dataset.page;
     else {
       page = button.dataset.page;
+      if(page==='Flip7Online')void onlineRefresh(true);
       selectedProfile = undefined;
       profileFrom = undefined;
     }
@@ -1104,6 +1105,7 @@ content.addEventListener('submit', event => {
   let action = form.dataset.action;
   const values = new FormData(form);
   const data = Object.fromEntries(values);
+  if(action==='online_create'){onlineCommand('create',{players:values.getAll('players'),target:Number(data.target)});return;}
   if(action==='flip7_score'){mutate(action,flipFormData(form),form);return;}
   if(action==='flip7_start'){mutate(action,{players:[...values.getAll('players').map(id=>({id})),...String(data.guests||'').split(',').map(name=>name.trim()).filter(Boolean).map(name=>({name}))]},form);return;}
   if (action === 'login' && deviceSession && values.has('remember_device')) data.remember_device = true;
