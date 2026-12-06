@@ -349,3 +349,18 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .online-focus .online-seat-score{grid-column:2;grid-row:1}
 .online-focus .online-hand{grid-column:1/-1;grid-row:2}
 @media(min-width:800px){.online-table .online-seat{grid-template-columns:minmax(120px,1fr) minmax(0,3fr) auto}.online-table .online-card{min-width:32px;min-height:42px;font-size:.9rem}}
+
+/* Consistent fixed card geometry and shared column alignment across player rows. */
+.online-table .online-seat{grid-template-columns:minmax(0,29%) minmax(0,1fr) 67px;align-items:start}
+.online-table .online-seat-heading,.online-table .online-seat-score{align-self:center}
+.online-table .online-hand{display:flex;align-items:flex-start;align-content:flex-start;justify-content:flex-start;gap:3px;min-height:38px}
+.online-table .online-card{width:28px;height:38px;min-width:28px;min-height:38px;flex:0 0 28px;box-sizing:border-box;line-height:1.05;text-align:center;padding:2px;overflow-wrap:anywhere}
+.online-table .online-card.action.chance,.online-table .online-card.action.freeze,.online-table .online-card.action.three{font-size:.6rem}
+.online-table .online-seat-score{width:67px;justify-content:flex-end}
+.online-focus .online-hand{align-items:flex-start;align-content:flex-start}
+.online-focus .online-hand .online-card{width:43px;height:58px;min-width:43px;min-height:58px;flex:0 0 43px;box-sizing:border-box;text-align:center;line-height:1.05;overflow-wrap:anywhere}
+.online-focus .online-hand .online-card.action.chance,.online-focus .online-hand .online-card.action.freeze,.online-focus .online-hand .online-card.action.three{font-size:.72rem}
+.online-deal-float{position:fixed;z-index:99;left:50%;top:35%;transform:translate(-50%,-50%);pointer-events:none}
+.online-deal-float .online-card{width:84px;height:116px;box-sizing:border-box;font-size:2rem;line-height:1.1;text-align:center;border:2px solid #faf5e9;box-shadow:0 0 18px 5px #e6bd6788,0 8px 24px #0005}
+.online-deal-float .online-card.action.chance,.online-deal-float .online-card.action.freeze,.online-deal-float .online-card.action.three{font-size:1.1rem}
+@media(min-width:800px){.online-table .online-seat{grid-template-columns:minmax(0,24%) minmax(0,1fr) 88px}.online-table .online-seat-score{width:88px}.online-table .online-card{width:34px;height:46px;min-width:34px;min-height:46px;flex-basis:34px}}
