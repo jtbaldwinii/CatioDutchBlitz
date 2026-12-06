@@ -134,6 +134,7 @@ function clearSession() {
   sessionStorage.removeItem(storageKey);
   sessionStorage.removeItem(viewedGameKey);
   sessionStorage.removeItem(farkleViewedKey);
+  sessionStorage.removeItem('catio-flip7-viewed-game');
   if (shareDialog.open) shareDialog.close();
   drafts.clear();
   rematches.clear();
@@ -158,13 +159,14 @@ async function sync(force = false) {
       else sessionStorage.removeItem(viewedGameKey);
     }
     trackFarkle(next.farkle_games);
+    const flipFinished = trackFlipResults(next.flip7_games||[],state?.flip7_games,next.me);
     routeLinkedGame(next);
     if (page === 'Farkle' && !document.hidden) announceSavedHotDice(state?.farkle_games,next.farkle_games);
     if (!state || JSON.stringify(next.games) !== JSON.stringify(state.games) || JSON.stringify(next.farkle_games) !== JSON.stringify(state.farkle_games)) updateAwards(next,state);
     state = next;
     if (page === 'Flip7') flipRefreshStatus();
     byId('sync').textContent = 'Synced';
-    if (force || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus, select:focus'))) {
+    if (force || (page === 'Flip7' && flipFinished) || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus, select:focus'))) {
       if (force || JSON.stringify(next) !== displayed) render();
     }
   } catch (error) {
@@ -847,6 +849,13 @@ document.addEventListener('click', async event => {
     sessionStorage.removeItem(blitz ? viewedGameKey : farkleViewedKey);
     page = blitz ? 'Play' : 'Farkle';
     render();
+    return;
+  }
+  if (action === 'dismiss_flip7_result') {
+    sessionStorage.removeItem('catio-flip7-viewed-game');
+    notice('');
+    render();
+    window.scrollTo(0,0);
     return;
   }
   if (action === 'dismiss_farkle') {
