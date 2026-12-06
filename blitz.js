@@ -1106,7 +1106,7 @@ content.addEventListener('submit', event => {
   let action = form.dataset.action;
   const values = new FormData(form);
   const data = Object.fromEntries(values);
-  if(action==='online_create'){onlineCommand('create',{players:values.getAll('players'),target:Number(data.target),test_game:values.has('test_game'),risk_assessment:values.has('risk_assessment')});return;}
+  if(action==='online_create'){onlineCommand('create',{players:values.getAll('players'),target:Number(data.target),test_game:values.has('test_game'),risk_assessment:values.has('risk_assessment'),bot_count:Number(data.bot_count||0),bot_style:data.bot_style||'mixed'});return;}
   if(action==='flip7_score'){mutate(action,flipFormData(form),form);return;}
   if(action==='flip7_start'){mutate(action,{players:[...[...new Set([state.me.id,...values.getAll('players')])].map(id=>({id})),...String(data.guests||'').split(',').map(name=>name.trim()).filter(Boolean).map(name=>({name}))]},form);return;}
   if (action === 'login' && deviceSession && values.has('remember_device')) data.remember_device = true;
