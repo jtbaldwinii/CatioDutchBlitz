@@ -162,6 +162,7 @@ async function sync(force = false) {
     if (page === 'Farkle' && !document.hidden) announceSavedHotDice(state?.farkle_games,next.farkle_games);
     if (!state || JSON.stringify(next.games) !== JSON.stringify(state.games) || JSON.stringify(next.farkle_games) !== JSON.stringify(state.farkle_games)) updateAwards(next,state);
     state = next;
+    if (page === 'Flip7') flipRefreshStatus();
     byId('sync').textContent = 'Synced';
     if (force || (!busy && content.dataset.editing !== 'true' && !content.querySelector('input:focus, select:focus'))) {
       if (force || JSON.stringify(next) !== displayed) render();
@@ -760,7 +761,9 @@ function render() {
 async function mutate(action, data, form) {
   if (busy) return;
   busy = true;
-  const button = form?.querySelector('button');
+  const button = form?.querySelector(action === 'flip7_score' ? '[type=submit]' : 'button');
+  const flipLabel = action === 'flip7_score' ? button?.textContent : null;
+  if (flipLabel) button.textContent = 'Saving…';
   if (button) button.disabled = true;
   notice('');
   const formError = form?.querySelector('[role=alert]');
@@ -768,7 +771,17 @@ async function mutate(action, data, form) {
   try {
     if (pendingRead) await pendingRead.catch(() => {});
     if (action === 'photo') data = {photo:form ? saveProfileCrop(form) : null};
-    const result = await rpc(action,data);
+    let result;
+    if (action === 'flip7_score') {
+      const previous = state.flip7_games?.find(g=>g.id===data.game);
+      const round = Number(form.closest('section').querySelector('[data-flip-status]').dataset.round);
+      const original = JSON.stringify(previous?.pending[data.seat] ?? null);
+      const fresh = (await rpc('flip7_list')).find(g=>g.id===data.game);
+      if (!fresh || fresh.status!=='active' || fresh.rounds.length!==round) throw Error('Round changed. Refresh before submitting.');
+      if (JSON.stringify(fresh.pending[data.seat]??null)!==original) throw Error('This player’s score changed on another device. Refresh before editing it.');
+      data.version=fresh.version;
+      result=await rpc(action,data);
+    } else result = await rpc(action,data);
     rematches.delete(action);
     if (form === passphraseForm) passphraseDialog.close();
     if (action === 'login') {
@@ -815,7 +828,7 @@ async function mutate(action, data, form) {
       }
     } else notice(error.message);
   } finally {
-    if (button) button.disabled = false;
+    if (button) {button.disabled = false; if (flipLabel) button.textContent = flipLabel;}
     busy = false;
   }
 }
