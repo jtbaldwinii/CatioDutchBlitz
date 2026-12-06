@@ -331,3 +331,21 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 
 /* Horizontal score layout: identity left, cumulative and round scores right. */
 .online-seat-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}.online-seat-identity{min-width:0;flex:1}.online-seat-identity h3{margin:0;overflow-wrap:anywhere}.online-seat-identity p{margin:2px 0;font-size:.78rem}.online-seat-score{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums;flex-shrink:0}.online-seat-score strong{font-size:1.25rem;line-height:1.15}.online-seat-score .flip-pending-points{font-size:.85rem}.online-crowded .online-seat-score strong{font-size:1.05rem}.online-crowded .online-seat-score .flip-pending-points{font-size:.75rem}.online-focus .online-seat-score strong{font-size:1.55rem}.online-seat.online-turn .flip-pending-points{color:#f6dc86}
+
+/* Full-width horizontal online scoreboard at every player count. */
+.online-table,.online-table.online-crowded{grid-template-columns:minmax(0,1fr);gap:6px}
+.online-table .online-seat{display:grid;grid-template-columns:minmax(72px,1fr) minmax(0,1.65fr) auto;align-items:center;gap:7px;padding:8px;min-width:0}
+.online-table .online-seat-heading{margin:0;min-width:0}
+.online-table .online-seat h3{font-size:.9rem;line-height:1.15;overflow-wrap:anywhere}
+.online-table .online-seat p{font-size:.72rem;line-height:1.2;margin:3px 0 0}
+.online-table .online-hand{min-width:0;gap:3px;align-items:center;flex-wrap:wrap}
+.online-table .online-card{min-width:23px;min-height:32px;padding:3px;font-size:.76rem;box-sizing:border-box}
+.online-table .online-seat-score{justify-self:end;gap:3px}
+.online-table .online-seat-score strong{font-size:1.15rem}
+.online-table .online-seat-score .flip-pending-points{font-size:.78rem}
+.online-table .online-seat>small{grid-column:1/-1;grid-row:2}
+.online-focus .online-seat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px}
+.online-focus .online-seat-heading{grid-column:1;grid-row:1;margin:0}
+.online-focus .online-seat-score{grid-column:2;grid-row:1}
+.online-focus .online-hand{grid-column:1/-1;grid-row:2}
+@media(min-width:800px){.online-table .online-seat{grid-template-columns:minmax(120px,1fr) minmax(0,3fr) auto}.online-table .online-card{min-width:32px;min-height:42px;font-size:.9rem}}
