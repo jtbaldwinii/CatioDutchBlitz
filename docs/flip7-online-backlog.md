@@ -3,6 +3,7 @@
 Living backlog; update status and acceptance criteria as features are implemented and tested. Priorities below are proposed implementation order, not delivery dates.
 
 ## P0 — beta reliability
+- [ ] Before beta graduation, identify and preview all designated online test games for owner approval; remove only approved test records and recompute/exclude derived stats, leaderboards and achievements. Preserve accounts and all legitimate manual/online game records. Do not purge automatically.
 - [ ] Verify live deployment and signed-in multi-device game from lobby to final results.
 - [ ] Verify private store permissions, approved-account authorization, nonparticipant denial, hidden deck confidentiality, concurrent writes and retries.
 - [ ] Expand rules fixtures: initial deal, nested Flip Three, deferred action cards, Second Chance transfer, deck conservation/reshuffle, ties and two-player play.
@@ -13,6 +14,8 @@ Living backlog; update status and acceptance criteria as features are implemente
 - [ ] Verify two-player recommendation in both Flip 7 setup screens; retain two-player online support.
 
 ## P1 — agreed feature completion
+- [ ] Separate Online Play (invitations, your turn, in progress) from Online History (completed games, participants, date, winner, score, round results and rematch).
+- [ ] Proposed permanent Test Game flag at creation, visibly labeled, excluded from competitive stats, leaderboards and achievements; allow authorized cleanup.
 - [ ] Individual bust probability toggle, off by default, persisted across devices; compute only from public information, account for Second Chance, record decision risk for stats.
 - [ ] Configurable server-enforced turn timer, off by default; define expiry behavior for targeting.
 - [ ] Full event-driven card animations (deal, flip, hold, bust, Freeze, Second Chance, Flip Three, Flip 7 and results); ordered replay and reduced-motion support.
