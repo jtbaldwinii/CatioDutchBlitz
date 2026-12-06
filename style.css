@@ -309,3 +309,7 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .blitz-standing-art.leading>.score-deck-art svg{color:#fff}
 .blitz-standing-art.leading>.score-deck-art{opacity:.22}
 .blitz-standing-art>.standing-name,.blitz-standing-art>.standing-total,.blitz-standing-art>.blitz-count,.blitz-standing-art>.round-delta{position:relative;z-index:0}
+
+/* Flip 7 pending round points: ochre on cream, light gold on teal. */
+.standing-total .flip-pending-points{color:#986414;font-size:.76em;white-space:nowrap}
+.standing.leading .standing-total .flip-pending-points{color:#f4cf79}
