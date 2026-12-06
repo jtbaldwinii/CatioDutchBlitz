@@ -364,3 +364,5 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 .online-deal-float .online-card{width:84px;height:116px;box-sizing:border-box;font-size:2rem;line-height:1.1;text-align:center;border:2px solid #faf5e9;box-shadow:0 0 18px 5px #e6bd6788,0 8px 24px #0005}
 .online-deal-float .online-card.action.chance,.online-deal-float .online-card.action.freeze,.online-deal-float .online-card.action.three{font-size:1.1rem}
 @media(min-width:800px){.online-table .online-seat{grid-template-columns:minmax(0,24%) minmax(0,1fr) 88px}.online-table .online-seat-score{width:88px}.online-table .online-card{width:34px;height:46px;min-width:34px;min-height:46px;flex-basis:34px}}
+
+.online-risk{display:block;font-size:.72rem;font-weight:700;line-height:1.2;margin-top:3px;color:inherit}.online-focus .online-risk{font-size:.85rem}
