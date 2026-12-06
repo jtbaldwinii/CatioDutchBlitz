@@ -1,0 +1,19 @@
+name: Flip 7 Online tests
+on:
+  push:
+    branches: [main]
+    paths: ['online/**', '.github/workflows/flip7-online-tests.yml']
+  pull_request:
+    paths: ['online/**', '.github/workflows/flip7-online-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test online/flip7-engine.test.cjs
