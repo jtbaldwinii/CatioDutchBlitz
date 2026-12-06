@@ -12,6 +12,7 @@ APP_ASSETS = (
     "blitz.js",
     "farkle-heading.jpg",
     "farkle.js",
+    "flip7.js",
     "results-share.js",
     "style.css",
 )
@@ -40,6 +41,9 @@ def build(destination):
     shell = shell.replace(policy, policy + " manifest-src 'self'; worker-src 'self';")
     shell = shell.replace(scripts, GAMES_HEAD + scripts, 1)
     shell = shell.replace("connect-src https:", "connect-src 'self' https:")
+    for asset in re.findall(r'(?:src|href)="([^"]+\.(?:js|css))(?:\?[^"]*)?"', shell):
+        if not (destination / asset.lstrip("/")).is_file():
+            raise ValueError(f"Missing referenced app asset: {asset}")
     digest = hashlib.sha256(shell.encode())
     for asset in sorted(destination.rglob("*")):
         if asset.is_file():
