@@ -1,9 +1,9 @@
 'use strict';
-let onlineGames=[],onlineSelected=null,onlineBusy=false,onlineError='',onlineSession=null,onlineLastEvent=0,onlineAnimation=null,onlineAnnouncements=[],onlineAnnouncementTimer=null,onlinePolling=false,onlineGeneration=0,onlineLastList=0,onlineLatency={move:0,sync:0},onlineNextPoll=null;
+let onlineGames=[],onlineSelected=null,onlineBusy=false,onlineError='',onlineSession=null,onlineLastEvent=0,onlineAnimation=null,onlineAnnouncements=[],onlineAnnouncementTimer=null,onlinePolling=false,onlineGeneration=0,onlineLastList=0,onlineLatency={move:0,sync:0},onlineNextPoll=null,onlineDealQueue=[],onlineDealRunning=false,onlineDealEpoch=0;
 async function onlineRequest(action,data={}){const r=await fetch(rpcBase.replace('/rest/v1/rpc/','/functions/v1/flip7-online-beta'),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({action,session_token:token,...data}),cache:'no-store',signal:AbortSignal.timeout(12000)});const x=await r.json();if(!r.ok)throw Error(x.error||'Online request failed');return x;}
 function onlineName(id){return escape(state.players.find(p=>p.id===id)?.name||'Player');}
 function onlineButton(label,type,seat){return '<button type="button" data-online-move="'+type+'" '+(seat==null?'':'data-seat="'+seat+'"')+' '+(onlineBusy?'disabled':'')+'>'+label+'</button>';}
-function onlineCard(c,duplicate=false){const labels={chance:'2nd Chance',freeze:'Freeze',three:'Flip 3',x2:'×2'};return '<span class="online-card '+(c.startsWith('n')?'number':c==='chance'?'action chance':c==='freeze'?'action freeze':c==='three'?'action three':'action modifier')+(duplicate?' online-duplicate':'')+'">'+escape(labels[c]||c.replace(/^n/,''))+'</span>';}
+function onlineCard(c,duplicate=false){const labels={chance:'2nd Chance',freeze:'Freeze',three:'Flip 3',x2:'×2'};return '<span class="online-card '+(c.startsWith('n')?'number':c==='chance'?'action chance':c==='freeze'?'action freeze':c==='three'?'action three':'action modifier')+(duplicate?' online-duplicate':'')+'" data-online-card="'+escape(c)+'">'+escape(labels[c]||c.replace(/^n/,''))+'</span>';}
 function onlineSortedCards(cards){const rank=c=>c.startsWith('n')?Number(c.slice(1)):c.startsWith('+')?20+Number(c.slice(1)):c==='x2'?40:c==='chance'?41:c==='freeze'?42:43;return [...cards].sort((a,b)=>rank(a)-rank(b));}
 function onlinePoints(p){if(p.status==='bust')return 0;const cards=p.cards||[],n=cards.filter(c=>c.startsWith('n'));return n.reduce((a,c)=>a+Number(c.slice(1)),0)*(cards.includes('x2')?2:1)+cards.filter(c=>c.startsWith('+')).reduce((a,c)=>a+Number(c),0)+(n.length===7?15:0);}
 function onlineRoundSummary(g,me){
@@ -20,7 +20,7 @@ function onlineRoundSummary(g,me){
 }
 function onlineCaptureEvents(g){if(page==='Flip7OnlineHistory')return;
  const events=(g.events||[]).filter(e=>e.id>onlineLastEvent),draws=events.filter(e=>e.type==='draw');
- if(draws.length)onlineAnimation=draws.at(-1);
+ if(draws.length){onlineAnimation=draws.at(-1);onlineDealQueue.push(...draws.map(e=>({...e,game:g.id,duplicate:g.players[e.seat]?.status==='bust'&&(g.players[e.seat]?.cards||[]).filter(c=>c===e.card).length>1})));}
  const name=i=>onlineName(g.players[i]?.id);
  for(const e of events){
   let title='',message='',kind='';
@@ -37,7 +37,7 @@ function onlineCaptureEvents(g){if(page==='Flip7OnlineHistory')return;
  if(!onlineAnnouncementTimer&&onlineAnnouncements.length)onlineAdvanceAnnouncement();
 }
 function onlineAdvanceAnnouncement(){if(onlineAnnouncementTimer)clearTimeout(onlineAnnouncementTimer);onlineAnnouncementTimer=null;if(onlineAnnouncements.length)onlineAnnouncementTimer=setTimeout(()=>{onlineAnnouncements.shift();onlineAdvanceAnnouncement();onlineRender();},1500);}
-function onlineClearAnnouncements(){if(onlineAnnouncementTimer)clearTimeout(onlineAnnouncementTimer);onlineAnnouncementTimer=null;onlineAnnouncements=[];}
+function onlineClearAnnouncements(){onlineDealEpoch++;onlineDealQueue=[];onlineDealRunning=false;document.querySelectorAll('.online-deal-float').forEach(n=>n.remove());if(onlineAnnouncementTimer)clearTimeout(onlineAnnouncementTimer);onlineAnnouncementTimer=null;onlineAnnouncements=[];}
 function onlineAnnouncement(){const a=onlineAnnouncements[0];return a?'<aside class="online-announcement '+a.kind+'" role="alert"><button type="button" data-online-dismiss aria-label="Dismiss announcement">×</button><strong>'+a.title+'</strong><span>'+a.message+'</span></aside>':'';}
 function onlineSeat(p,i,g,me,actor,names){const status=g.phase==='lobby'?(p.ready?'Ready':'Waiting'):p.status==='bust'?'BUST — duplicate card':p.status==='frozen'?'Frozen':p.status==='held'?'Held':p.status==='active'&&(p.cards||[]).includes('chance')?'Active · Second Chance':p.status==='active'?'Active':p.status||'';return '<article class="online-seat '+(g.phase==='playing'&&actor===i?'online-turn':'')+(i===me?' online-self':'')+(g.phase!=='lobby'&&['bust','frozen','held'].includes(p.status)?' online-status-'+p.status:'')+'"><div class="online-seat-heading"><div class="online-seat-identity"><h3>'+names[i]+(i===me?' (you)':'')+'</h3><p>'+escape(status)+'</p></div></div>'+(g.phase==='intermission'?'<small>'+(p.ready?'Ready for next round':'Not ready yet')+'</small>':'')+'<div class="online-hand">'+onlineSortedCards(p.cards||[]).map(c=>onlineCard(c,c.startsWith('n')&&(p.cards||[]).filter(x=>x===c).length>1)).join('')+'</div><div class="online-seat-score"><strong>'+(p.total??0)+'</strong>'+(g.phase==='playing'?' <span class="flip-pending-points">+'+onlinePoints(p)+'</span>':'')+'</div></article>';}
 function onlineCategory(g){const me=g.players.findIndex(p=>p.id===state.me.id);if(g.phase==='lobby'&&!g.players[me]?.ready)return 'Invitations';if(g.phase==='playing'&&(g.pending?.actor??g.turn)===me||g.phase==='intermission'&&!g.players[me]?.ready||g.phase==='lobby'&&g.host===state.me.id&&g.players.every(p=>p.ready))return 'Your turn';return 'In progress';}
@@ -51,7 +51,26 @@ else if(g.phase==='intermission')controls=(g.players[me]?.ready?'<p>Waiting for 
 else if(g.phase==='playing')controls=g.pending?(actor===me?'<h3>Choose target: '+onlineCard(g.pending.card)+'</h3>'+g.pending.targets.map(i=>onlineButton(names[i],'target',i)).join(' '):'<p>'+names[actor]+' is choosing a target.</p>'):(actor===me?onlineButton('Hit','hit')+' '+onlineButton('Hold','hold'):'<p>Waiting for '+names[actor]+'</p>');
 else if(g.phase==='complete'){controls=onlineRoundHistory(g)+'<button type="button" data-online-rematch="'+escape(g.id)+'">Rematch with same players</button>';}
 return '<section class="panel"><button type="button" data-online-back>Back to online games</button><h2>Flip 7 Online · '+(g.phase==='lobby'?'Lobby':g.phase==='complete'?'Final results':'Round '+g.round)+'</h2>'+err+(['intermission','complete'].includes(g.phase)?onlineRoundSummary(g,me):'')+'<p>'+escape(g.phase)+(g.phase==='playing'?' · '+names[actor]+' to act · '+g.remaining+' cards remaining':'')+'</p>'+onlineDiagnostics()+onlineAnnouncement()+(g.phase==='playing'?'<div class="online-focus"><div class="online-focus-label">'+(actor===me?'YOUR TURN':names[actor]+' to act')+'</div>'+onlineSeat(g.players[me],me,g,me,actor,names)+'<div class="actions online-controls">'+controls+'</div></div>':'')+'<div class="online-table '+(g.players.length>=6?'online-crowded':'')+'">'+g.players.map((p,i)=>g.phase==='playing'&&i===me?'':onlineSeat(p,i,g,me,actor,names)).join('')+'</div>'+(g.phase!=='playing'?'<div class="actions">'+controls+'</div>':'')+(onlineAnimation?'<p class="online-event">'+onlineCard(onlineAnimation.card,onlineAnimation.card.startsWith('n')&&g.players[onlineAnimation.seat]?.status==='bust'&&(g.players[onlineAnimation.seat]?.cards||[]).filter(c=>c===onlineAnimation.card).length>1)+' → '+names[onlineAnimation.seat]+'</p>':'')+(host&&!['complete','cancelled'].includes(g.phase)?onlineButton('Cancel beta game','cancel'):'')+'</section>';}
-function onlineRender(){if(['Flip7Online','Flip7OnlineHistory'].includes(page)&&state)render();}
+async function onlineAnimateDeals(){
+ if(onlineDealRunning||!onlineDealQueue.length)return;
+ onlineDealRunning=true;const epoch=onlineDealEpoch;
+ try{while(epoch===onlineDealEpoch&&onlineDealQueue.length){
+  const e=onlineDealQueue.shift();
+  if(page!=='Flip7Online'||onlineSelected!==e.game||document.hidden)continue;
+  const overlay=document.createElement('div');overlay.className='online-deal-float';overlay.setAttribute('aria-hidden','true');overlay.innerHTML=onlineCard(e.card,e.duplicate);document.body.append(overlay);
+  try{
+   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const reveal=overlay.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.75)'},{opacity:1,transform:'translate(-50%,-50%) scale(1.12)',offset:.35},{opacity:1,transform:'translate(-50%,-50%) scale(1)'}],{duration:reduced?100:260,fill:'forwards'});
+   await reveal.finished;
+   if(epoch!==onlineDealEpoch||onlineSelected!==e.game||page!=='Flip7Online')continue;
+   const seat=content.querySelector('[data-online-seat="'+e.seat+'"]'),hand=seat?.querySelector('.online-hand'),card=Array.from(hand?.querySelectorAll('[data-online-card]')||[]).filter(n=>n.dataset.onlineCard===e.card).at(-1),dest=card||hand||seat;
+   if(dest){const r=dest.getBoundingClientRect(),x=Math.max(20,Math.min(innerWidth-20,r.left+r.width/2)),y=Math.max(20,Math.min(innerHeight-20,r.top+r.height/2));await overlay.animate([{left:'50%',top:'35%',opacity:1,transform:'translate(-50%,-50%) scale(1)'},{left:x+'px',top:y+'px',opacity:0,transform:'translate(-50%,-50%) scale(.38)'}],{duration:reduced?80:300,easing:'ease-in-out',fill:'forwards'}).finished;
+   const live=content.querySelector('[data-online-seat="'+e.seat+'"]');const landed=Array.from(live?.querySelectorAll('[data-online-card]')||[]).filter(n=>n.dataset.onlineCard===e.card).at(-1)||live;if(landed&&!reduced)landed.animate([{filter:'brightness(1.35)',boxShadow:'0 0 0 3px #e6bd67'},{filter:'none',boxShadow:'none'}],{duration:350});
+   }else await overlay.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards'}).finished;
+  }catch{}finally{overlay.remove();}
+ }}finally{if(epoch===onlineDealEpoch)onlineDealRunning=false;}
+}
+function onlineRender(){if(['Flip7Online','Flip7OnlineHistory'].includes(page)&&state){render();void onlineAnimateDeals();}}
 function onlineSchedule(delay=0){clearTimeout(onlineNextPoll);onlineNextPoll=setTimeout(async()=>{await onlineRefresh();const g=onlineGames.find(x=>x.id===onlineSelected);onlineSchedule(document.hidden?3000:g&&['playing','lobby','intermission'].includes(g.phase)?350:1800);},delay);}
 function onlineDiagnostics(){return '<small class="muted">Sync '+(onlineLatency.sync?onlineLatency.sync+' ms':'—')+' · Last move '+(onlineLatency.move?onlineLatency.move+' ms':'—')+'</small>';}
 async function onlineRefresh(force=false){
