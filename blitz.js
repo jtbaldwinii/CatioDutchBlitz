@@ -9,6 +9,8 @@ const nav = byId('nav');
 const passphraseDialog = byId('confirm-passphrase');
 const passphraseForm = byId('confirm-passphrase-form');
 const protectedActions = {
+  flip7_cancel:'Cancel this Flip 7 game',
+  flip7_delete:'Remove this Flip 7 game from history',
   farkle_cancel:'Cancel this Farkle game',
   farkle_delete:'Remove this completed Farkle game from History and the leaderboards',
   approve:'Change this player’s account status',
@@ -106,11 +108,11 @@ async function rpc(action, data = {}) {
   const pushAction = action.startsWith('turn_push_');
   const readiness = action.startsWith('game_presence_');
   const rememberedLogin = action === 'login' && data.remember_device === true;
-  const endpoint = rememberedLogin ? 'catio_remembered_login' : readiness ? 'catio_game_presence' : pushAction ? 'catio_turn_push' : action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
+  const endpoint = action.startsWith('flip7_') ? 'catio_flip7' : rememberedLogin ? 'catio_remembered_login' : readiness ? 'catio_game_presence' : pushAction ? 'catio_turn_push' : action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify(rememberedLogin ? {data} : { action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : pushAction ? action.slice('turn_push_'.length) : readiness ? action.slice('game_presence_'.length) : action, data:action === 'state' ? undefined : data, session_token:token }),
+    body: JSON.stringify(rememberedLogin ? {data} : { action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : pushAction ? action.slice('turn_push_'.length) : readiness ? action.slice('game_presence_'.length) : action.startsWith('flip7_') ? action.slice(6) : action, data:action === 'state' ? undefined : data, session_token:token }),
     signal: AbortSignal.timeout(12000),
     cache: 'no-store',
   });
@@ -145,7 +147,7 @@ function clearSession() {
 async function sync(force = false) {
   if (!token || (!force && (busy || document.hidden)) || pendingRead) return;
   const session = token;
-  pendingRead = rpc('state');
+  pendingRead = rpc('state').then(async next => {try {next.flip7_games=await rpc('flip7_list');} catch(e){next.flip7_games=state?.flip7_games||[]; if(page.startsWith('Flip7')) notice(e.message);} return next;});
   try {
     const next = await pendingRead;
     if (session !== token) return;
@@ -680,7 +682,7 @@ function profile() {
   const heading = `<section class="panel"><h2>${accountAvatar(account.name,account.photo)}${escape(account.name)}</h2>
     <p>@${escape(account.username)}</p>${back}</section>`;
   const blitz = completedPlayerStats(state.games.filter(game => game.status === 'completed')).get(account.id);
-  const stats = profileAwards(account.id) + farkleProfileStats(account.id,blitz) + profileStats(account);
+  const stats = profileAwards(account.id) + farkleProfileStats(account.id,blitz) + profileStats(account) + flipProfile(account.id);
   if (!mine) return heading + stats;
   const others = state.players.filter(player => player.status === 'approved' && player.id !== account.id);
   const directory = others.length ? `<section class="panel"><h2>Players</h2><ul class="player-directory">
@@ -718,7 +720,7 @@ function accounts() {
 }
 
 function leaderboard() {
-  return history(true) + farkleLeaderboard();
+  return history(true) + farkleLeaderboard() + flipLeaderboard();
 }
 
 function render() {
@@ -732,19 +734,20 @@ function render() {
     return;
   }
   displayed = JSON.stringify(state);
-  const pages = ['Play','Farkle','Leaderboard','Profile'];
+  const pages = ['Play','Farkle','Flip7','Leaderboard','Profile'];
   if (state.me.admin) pages.push('Accounts');
-  const sections = {History:'Play', FarkleHistory:'Farkle', FarkleStats:'Farkle'};
+  const sections = {History:'Play', FarkleHistory:'Farkle', FarkleStats:'Farkle',Flip7History:'Flip7'};
   const section = sections[page] || page;
-  nav.innerHTML = pages.map(label => actionButton(label === 'Play' ? 'Blitz' : label,'page',`data-page="${label}" aria-current="${section === label}"`)).join('') + actionButton('Sign out','logout');
+  nav.innerHTML = pages.map(label => actionButton(label === 'Play' ? 'Blitz' : label === 'Flip7' ? 'Flip 7' : label,'page',`data-page="${label}" aria-current="${section === label}"`)).join('') + actionButton('Sign out','logout');
   const gamePages = {
     Play: [['Play','Blitz play'], ['History','Blitz history']],
+    Flip7: [['Flip7','Flip 7 play'],['Flip7History','Flip 7 history']],
     Farkle: [['Farkle','Farkle play'], ['FarkleHistory','Farkle history'], ['FarkleStats','Game stats']]
   };
   const gameNav = gamePages[section]
     ? `<div class="actions farkle-nav">${gamePages[section].map(([target,label]) => actionButton(label,'page',`data-page="${target}" aria-current="${page === target}"`)).join('')}</div>` : '';
   const expanded = new Set(Array.from(content.querySelectorAll('details[data-disclosure][open]'), detail => detail.dataset.disclosure));
-  content.innerHTML = gameNav + ({Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  content.innerHTML = gameNav + ({Flip7:flipPlay,Flip7History:flipHistory,Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
   for (const detail of content.querySelectorAll('details[data-disclosure]')) {
     if (expanded.has(detail.dataset.disclosure)) detail.open = true;
   }
@@ -949,7 +952,9 @@ document.addEventListener('click', async event => {
   }
   if (action === 'reopen' && !confirm('Reopen this round for score corrections?')) return;
   if (action === 'finish' && !confirm('Finish now using completed rounds? Any scores in the current round will be discarded.')) return;
-  const data = {id,status,game:id,version};
+  const data = {id,status,game:button.dataset.game||id,version};
+  if(action==='flip7_finish'&&!confirm('Finish using the closed rounds?'))return;
+  if(action==='flip7_reopen'&&!confirm('Reopen the last round?'))return;
   if (Object.hasOwn(protectedActions,action)) {
     pendingConfirmation = {action,data};
     byId('confirm-passphrase-action').textContent = protectedActions[action] + '.';
@@ -1084,6 +1089,8 @@ content.addEventListener('submit', event => {
   let action = form.dataset.action;
   const values = new FormData(form);
   const data = Object.fromEntries(values);
+  if(action==='flip7_score'){mutate(action,flipFormData(form),form);return;}
+  if(action==='flip7_start'){mutate(action,{players:[...values.getAll('players').map(id=>({id})),...String(data.guests||'').split(',').map(name=>name.trim()).filter(Boolean).map(name=>({name}))]},form);return;}
   if (action === 'login' && deviceSession && values.has('remember_device')) data.remember_device = true;
   if (action === 'farkle_start') {
     data.players = Array.from({length:8},(_,index) => data['seat'+index] === 'guest'
