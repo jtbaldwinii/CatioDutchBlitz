@@ -750,7 +750,7 @@ function render() {
   const expanded = new Set(Array.from(content.querySelectorAll('details[data-disclosure][open]'), detail => detail.dataset.disclosure));
   content.innerHTML = gameNav + ({Flip7:flipPlay,Flip7History:flipHistory,Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
   for (const detail of content.querySelectorAll('details[data-disclosure]')) {
-    if (expanded.has(detail.dataset.disclosure) && !detail.dataset.disclosure.startsWith('flip-entry-')) detail.open = true;
+    if (expanded.has(detail.dataset.disclosure) && (!detail.dataset.disclosure.startsWith('flip-entry-') || detail.querySelector('.flip-save-status')?.textContent === 'Awaiting score' || detail.querySelector('.flip-save-status')?.textContent === 'Reopened — confirm score')) detail.open = true;
   }
   void refreshTurnPush(content.querySelector('[data-turn-push]'));
   void refreshReadiness();
