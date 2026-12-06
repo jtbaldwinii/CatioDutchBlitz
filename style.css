@@ -313,3 +313,5 @@ button.profile-link{color:inherit;background:transparent;text-align:left;min-hei
 /* Flip 7 pending round points: ochre on cream, light gold on teal. */
 .standing-total .flip-pending-points{color:#986414;font-size:.76em;white-space:nowrap}
 .standing.leading .standing-total .flip-pending-points{color:#f4cf79}
+
+.online-table{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.online-seat{border:2px solid #cbbd9d;border-radius:12px;padding:10px;background:#faf5e9;color:#254b49}.online-seat.online-turn{border-color:#c58a32;background:#254b49;color:#faf5e9}.online-hand{display:flex;flex-wrap:wrap;gap:4px}.online-card{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:46px;padding:4px;border-radius:5px;background:#e6bd67;color:#254b49;font-weight:700;box-shadow:0 2px 3px #0003}.online-card.action{background:#b5d3c9}.online-event .online-card{animation:online-deal .45s ease-out}@keyframes online-deal{from{transform:translateY(-24px) rotateY(180deg);opacity:.2}to{transform:none;opacity:1}}@media(prefers-reduced-motion:reduce){.online-event .online-card{animation:none}}
