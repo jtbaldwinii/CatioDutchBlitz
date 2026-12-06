@@ -1,0 +1,15 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const E=require('./flip7-engine.cjs');
+const start=cards=>E.create(['a','b'],{first:0,cards:cards.slice().reverse()});
+const act=(g,id,type,extra={})=>E.move(g,id,{id:'move-'+g.revision,revision:g.revision,type,...extra});
+test('deck composition',()=>{const d=E.deck();assert.equal(d.length,94);for(let n=0;n<=12;n++)assert.equal(d.filter(c=>c==='n'+n).length,Math.max(1,n));for(const c of ['freeze','three','chance'])assert.equal(d.filter(x=>x===c).length,3);});
+test('scoring order',()=>assert.equal(E.score({status:'held',cards:['n0','n1','n2','n3','n4','n5','n6','x2','+10']}),67));
+test('initial deal and duplicate bust',()=>{let g=start(['n2','n3','n2']);assert.equal(g.turn,0);g=act(g,'a','hit');assert.equal(g.players[0].status,'bust');g=act(g,'b','hold');assert.equal(g.phase,'intermission');assert.equal(g.players[1].total,3);});
+test('second chance absorbs duplicate',()=>{let g=start(['chance','n3','n4','n5','n4']);g=act(g,'a','hit');g=act(g,'b','hit');g=act(g,'a','hit');assert.equal(g.players[0].status,'active');assert.deepEqual(g.players[0].cards,['n4']);});
+test('freeze pauses deal and restricts targets',()=>{let g=start(['freeze','n6']);assert.equal(g.pending.actor,0);assert.throws(()=>act(g,'b','target',{target:0}));g=act(g,'a','target',{target:1});assert.equal(g.players[1].status,'frozen');assert.equal(g.turn,0);});
+test('flip three defers freeze until forced draw completes',()=>{let g=start(['n1','n2','three','freeze','n3','n4']);g=act(g,'a','hit');g=act(g,'a','target',{target:1});assert.deepEqual(g.players[1].cards,['n2','n3','n4']);assert.equal(g.pending.card,'freeze');assert.equal(g.pending.actor,1);});
+test('seven unique numbers immediately finish round',()=>{let g=start(['n1','n12','n2','n3','n4','n5','n6','n7']);for(let i=0;i<6;i++){g=act(g,'a','hit');if(i===0)g=act(g,'b','hold');}assert.equal(g.phase,'intermission');assert.equal(g.players[0].total,43);});
+test('revision and duplicate command protection',()=>{let g=start(['n1','n2','n3']);const c={id:'x',revision:0,type:'hit'};g=E.move(g,'a',c);assert.deepEqual(E.move(g,'a',c),g);assert.throws(()=>E.move(g,'b',{...c,id:'y'}));assert.throws(()=>E.move(g,'outsider',{...c,revision:1}));});
+test('public projection hides deck and command internals',()=>{const g=start(['n1','n2','n3']);const p=E.publicState(g);for(const k of ['deck','discard','queue','commands'])assert.ok(!(k in p));assert.equal(p.remaining,1);});
+test('host override and all-ready progression',()=>{let g=start(['n1','n2','n3','n4','n5','n6']);g=act(g,'a','hold');g=act(g,'b','hold');assert.throws(()=>act(g,'b','next'));g=act(g,'a','ready');g=act(g,'b','ready');assert.equal(g.round,2);assert.equal(g.first,1);});
