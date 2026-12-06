@@ -354,8 +354,9 @@ function fillRematchForm(form,game) {
     const players = game.board.players;
     form.elements.mode.value = game.board.mode ?? 'physical';
     form.elements.endgame_rule.value = game.board.endgame_rule ?? 'standard';
-    players.forEach((_,index) => {
-      const player = players[(index+1)%players.length];
+    const others=players.filter(p=>p.account_id!==state.me.id);
+    others.forEach((player,j) => {
+      const index=j+1; if(index>=8)return;
       const seat = form.elements['seat'+index];
       seat.value = player.account_id ?? 'guest';
       if (seat.selectedIndex < 0) seat.value = '';
@@ -363,7 +364,7 @@ function fillRematchForm(form,game) {
     });
   } else {
     for (const input of form.querySelectorAll('[name=players]')) {
-      input.checked = game.participants.some(player => player.player_id === input.value);
+      input.checked = input.disabled || game.participants.some(player => player.player_id === input.value);
     }
     form.elements.guests.value = game.participants.filter(player => !player.player_id).map(player => player.display_name).join(', ');
     form.elements.target.value = game.target;
@@ -459,9 +460,9 @@ function play() {
   }
   const game = state.games.find(game => game.status === 'active');
   if (!game) {
-    const choices = state.players.filter(p => p.status === 'approved').map(p =>
-      `<label class="check"><input type="checkbox" name="players" value="${p.id}" ${p.id === state.me.id ? 'checked' : ''}>
-      ${escape(p.name)} <span class="muted">@${escape(p.username)}</span></label>`).join('');
+    const choices = state.players.filter(p => p.status === 'approved').sort((a,b)=>Number(b.id===state.me.id)-Number(a.id===state.me.id)).map(p =>
+      `<label class="check"><input type="checkbox" name="players" value="${p.id}" ${p.id === state.me.id ? 'checked disabled' : ''}>
+      ${escape(p.name)} ${p.id===state.me.id?' <span class="muted">(Host · you)</span>':''} <span class="muted">@${escape(p.username)}</span></label>`).join('');
     return `<section><h2>New game</h2><form data-action="start"><fieldset><legend>Players</legend>${choices}</fieldset>
       ${field('Guest names (comma separated)','guests','text','maxlength="326"')}
       ${field('Winning score','target','number','required min="1" max="999" value="75"')}
@@ -1107,9 +1108,10 @@ content.addEventListener('submit', event => {
   const data = Object.fromEntries(values);
   if(action==='online_create'){onlineCommand('create',{players:values.getAll('players'),target:Number(data.target)});return;}
   if(action==='flip7_score'){mutate(action,flipFormData(form),form);return;}
-  if(action==='flip7_start'){mutate(action,{players:[...values.getAll('players').map(id=>({id})),...String(data.guests||'').split(',').map(name=>name.trim()).filter(Boolean).map(name=>({name}))]},form);return;}
+  if(action==='flip7_start'){mutate(action,{players:[...[...new Set([state.me.id,...values.getAll('players')])].map(id=>({id})),...String(data.guests||'').split(',').map(name=>name.trim()).filter(Boolean).map(name=>({name}))]},form);return;}
   if (action === 'login' && deviceSession && values.has('remember_device')) data.remember_device = true;
   if (action === 'farkle_start') {
+    data.seat0=state.me.id;
     data.players = Array.from({length:8},(_,index) => data['seat'+index] === 'guest'
       ? {name:data['guest'+index]} : {id:data['seat'+index]}).filter(player => player.id || player.name !== undefined && player.name !== null);
     for (const key of Object.keys(data)) if (key.startsWith('seat') || key.startsWith('guest')) delete data[key];
@@ -1126,7 +1128,7 @@ content.addEventListener('submit', event => {
     data.hot = values.has('hot');
   }
   if (action === 'start') {
-    data.players = values.getAll('players').map(id => ({id}));
+    data.players = [...new Set([state.me.id,...values.getAll('players')])].map(id => ({id}));
     data.players.push(...data.guests.split(',').map(name => name.trim()).filter(Boolean).map(name => ({name})));
     delete data.guests;
     data.deck_packs = values.getAll('deck_packs');
