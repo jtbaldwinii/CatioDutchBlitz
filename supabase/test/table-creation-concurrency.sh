@@ -74,6 +74,8 @@ for kind in blitz farkle; do
   done
 done
 query <<'SQL'
+delete from blitz_v2.rounds where game_id in (select id from blitz_v2.games where host_id in (select id from blitz_v2.players where username like 'table_race_%'));
+delete from blitz_v2.participants where game_id in (select id from blitz_v2.games where host_id in (select id from blitz_v2.players where username like 'table_race_%'));
 delete from blitz_v2.games where host_id in (select id from blitz_v2.players where username like 'table_race_%');
 delete from blitz_v2.farkle_games where host_id in (select id from blitz_v2.players where username like 'table_race_%');
 delete from blitz_v2.sessions where player_id in (select id from blitz_v2.players where username like 'table_race_%');

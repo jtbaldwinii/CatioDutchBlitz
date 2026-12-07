@@ -94,6 +94,7 @@ function routeLinkedGame(next) {
   if (!route) return;
   if (!id) {page=route[0];return;}
   if (route[1] && !route[1].some(g=>g.id===id && ['active','completed'].includes(g.status))) {
+    if (['blitz','farkle'].includes(type)) openTable(type,id);
     notice('The linked table is unavailable.');return;
   }
   openTable(type,id);

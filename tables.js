@@ -15,7 +15,9 @@ function preferredTable(type,games,me) {
 function selectedTable(type,games,key,me) {
   const id=sessionStorage.getItem(key);
   if (id) return games.find(g=>g.id===id && ['active','completed'].includes(g.status));
-  return preferredTable(type,games,me);
+  const own = preferredTable(type,games,me);
+  if (own) sessionStorage.setItem(key,own.id);
+  return own;
 }
 function unavailableTable() {
   return '<section><h2>Table unavailable</h2><p>This table has ended or is no longer available.</p>'+actionButton('Back to Tables','page','data-page="Tables"')+'</section>';

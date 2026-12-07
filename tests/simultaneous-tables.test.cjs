@@ -57,3 +57,23 @@ test('setup survives sync and other tables ending',async()=>{
  await vm.runInContext('sync(true)',c);
  assert.equal(storage.get('catio-blitz-viewed-game'),'new');assert.equal(storage.get('catio-farkle-viewed-game'),'new');
 });
+test('start requests use the creation endpoint with the original action and roster',async()=>{
+ const {c}=environment();const requests=[];
+ c.fetch=async(url,options)=>{requests.push({url,body:JSON.parse(options.body)});return {ok:true,json:async()=>({game_id:'exact'})};};
+ for(const action of ['start','farkle_start']){
+  c.action=action;
+  await vm.runInContext("rpc(action,{players:[{id:'me'},{name:'Guest'}]})",c);
+ }
+ for(const [i,action] of ['start','farkle_start'].entries()){
+  assert.ok(requests[i].url.endsWith('/catio_create_table'));
+  assert.equal(requests[i].body.action,action);assert.equal(requests[i].body.data.players[1].name,'Guest');
+ }
+});
+test('unavailable exact links retain the requested ID instead of substituting an active table',()=>{
+ const {c,storage}=environment();
+ for(const [type,key] of [['blitz','catio-blitz-viewed-game'],['farkle','catio-farkle-viewed-game']]){
+  c.linkType=type;
+  vm.runInContext("openLinkedGame=true;gameLink.set('game',linkType);gameLink.set('id','missing');routeLinkedGame({games:[],farkle_games:[]})",c);
+  assert.equal(storage.get(key),'missing');
+ }
+});
