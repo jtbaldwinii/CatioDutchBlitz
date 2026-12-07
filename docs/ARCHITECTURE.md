@@ -129,3 +129,14 @@ Completed results are aggregated per registered player and game type. Tied wins 
 | 2026-12-01 | Use Games as the canonical PWA origin with a Farkle entry point | Keep the established Blitz deployment and publish both games from one source repository |
 
 The Games build fingerprints the shell and published assets and puts that release ID in the HTML, script and stylesheet URLs, and version.json. The PWA checks the deployed ID on launch, resume, reconnect and every five minutes while visible. Players can also check manually. Reloading an available release is player-initiated to protect in-progress score entry. The service worker bypasses the HTTP cache on navigation.
+
+
+## Table lobby — December 7, 2026
+
+Games now starts on **Tables** after sign-in or session restore; the standalone Blitz hostname keeps its existing start page. The lobby projects active Blitz, Farkle, manual Flip 7, and online Flip 7 sessions into a shared table descriptor (`type:id`, game ID, roster, membership, status, pending action, exact resume URL). It owns no game state and starts no games. Your tables appear first, with action badges; other active tables already returned by existing server permissions appear in a collapsed section. Completed/cancelled sessions are excluded. Online list failures are displayed separately from the room sync state.
+
+`tables.js` provides the adapters and lobby; `tables.css` supplies responsive cards. Both are included in the normal shell and Games fingerprinted build. `?game=blitz|farkle|flip7|flip7-online&id=...` routes to the corresponding exact session. Selected active IDs survive refresh for Blitz, Farkle and manual Flip 7. Online table summaries reuse the existing session-scoped list and polling guard at five-second lobby intervals, without capturing card animations. Existing gameplay mutations, scoring and server authorization remain in their game modules.
+
+Decision: retain existing game IDs rather than create a parallel tables database or infer a global current game. This is an incremental projection for eventual group-scoped tables. **Friend groups, new visibility grants, table lifecycle management, and lifting existing game-type concurrency constraints are not implemented here.** The current room API still determines which sessions a user may see. Before private groups or broader concurrency ship, enforce membership filtering on the server, introduce group/table lifecycle metadata and audit, and test isolation and idempotent actions across simultaneous sessions. UI membership sorting is not an authorization boundary.
+
+Validation: the table lobby CI covers all four adapters, membership, ended-game exclusion, pending-action ordering, deep links, retained selection, JavaScript syntax and the Games build. Physical-device/PWA navigation and live multi-player smoke testing remain release verification gaps until explicitly exercised.

@@ -1,0 +1,18 @@
+name: Table lobby checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tables:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: node --test tests/tables.test.cjs
+      - run: |
+          for file in blitz.js farkle.js flip7.js flip7-online.js tables.js; do node --check "$file"; done
+          python3 scripts/build-games-pages.py site
+          test -s site/tables.js
+          test -s site/tables.css

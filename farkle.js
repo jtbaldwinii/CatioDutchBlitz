@@ -43,7 +43,7 @@ function announceSavedHotDice(previousGames, games) {
 
 function trackFarkle(games) {
   const tracked = games.find(game => game.id === sessionStorage.getItem(farkleViewedKey));
-  if (tracked?.status === 'completed') return;
+  if (['active','completed'].includes(tracked?.status)) return;
   const active = games.find(game => game.status === 'active');
   if (active) sessionStorage.setItem(farkleViewedKey,active.id);
   else sessionStorage.removeItem(farkleViewedKey);
@@ -320,7 +320,7 @@ function lastFarkleTurn(board) {
 function farklePlay() {
   const games = state.farkle_games;
   const completed = games.find(game => game.status === 'completed' && game.id === sessionStorage.getItem(farkleViewedKey));
-  const active = games.find(game => game.status === 'active');
+  const active = games.find(game => game.status === 'active' && game.id === sessionStorage.getItem(farkleViewedKey)) || games.find(game => game.status === 'active');
   const preview = previewWatchedSave(completed ?? active);
   if (completed && !preview) return farkleResult(completed,true);
   const game = preview?.game ?? active;
@@ -554,3 +554,4 @@ function farkleProfileStats(id, blitzStats) {
   return overall+`<section class="panel"><h2>Farkle stats</h2><dl class="player-stats">
     ${metrics.map(([label,value]) => `<div><dt>${label}</dt><dd>${value.toLocaleString()}</dd></div>`).join('')}</dl></section>`+playerScoringReview(matches);
 }
+

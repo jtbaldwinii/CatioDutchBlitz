@@ -8,6 +8,12 @@ The configured Supabase project keeps player data in `blitz_v2`. The browser cal
 
 The game room includes Farkle alongside Dutch Blitz. Farkle records scoring rolls, hot dice, banked turns, and forfeited points. The server enforces the 500-point opening minimum and begins final turns at 10,000. Choose **Standard Final Round** (the default) or **Extended Overtime** at setup. In Extended Overtime, each new sole leader gives every other player another challenge in seating order. If the queue ends in a tie, tied leaders play a tiebreak. Rematches keep the selected rule. Both games offer a shareable PNG result card, with optional profile photos. No messages are sent automatically.
 
+## Resume an active table
+
+The Games landing page opens **Tables**, showing your active games across Dutch Blitz, Farkle, manual Flip 7 and Flip 7 Online. Choose **Resume table** to open that specific session. Your turn or missing-score/ready actions are highlighted. Other active tables already visible in the shared room are collapsed below your games. Completed games remain in each game's history. Use the **Tables** navigation button to switch games. Existing game setup controls remain below the lobby.
+
+This lobby prepares stable table identities and links for the future grouped-table design; private friend groups and additional concurrent-game creation are separate work.
+
 ## Install Catio Games
 
 Open [games.catioresort.com](https://games.catioresort.com) on your phone. On iPhone in Safari, choose Share, Add to Home Screen, then Open as Web App. On Android in Chrome, open the browser menu and choose the install option. Launch Catio Games from the black-cat icon. Both games require a connection.
@@ -33,3 +39,4 @@ When changing the database, add subsequent application migrations to the runner 
 ## Technical documentation
 
 See [the living technical architecture](docs/ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) for documentation maintenance requirements.
+
