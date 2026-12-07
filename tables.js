@@ -1,5 +1,28 @@
 'use strict';
 
+// Shared roster policy: hosts count even when they are not seated; guests are table-local.
+function tableAccounts(type, game) {
+  const players = type === 'blitz' ? game.participants.map(p=>p.player_id) : game.board.players.map(p=>p.account_id);
+  return [...new Set([game.host_id,...players].filter(Boolean))];
+}
+function tableConflict(type, games, accounts, exceptId) {
+  const ids = new Set(accounts);
+  return games.find(g=>g.id !== exceptId && g.status === 'active' && tableAccounts(type,g).some(id=>ids.has(id)));
+}
+function preferredTable(type,games,me) {
+  return games.find(g=>g.status === 'active' && tableAccounts(type,g).includes(me));
+}
+function selectedTable(type,games,key,me) {
+  const id=sessionStorage.getItem(key);
+  if (id) return games.find(g=>g.id===id && ['active','completed'].includes(g.status));
+  const own = preferredTable(type,games,me);
+  if (own) sessionStorage.setItem(key,own.id);
+  return own;
+}
+function unavailableTable() {
+  return '<section><h2>Table unavailable</h2><p>This table has ended or is no longer available.</p>'+actionButton('Back to Tables','page','data-page="Tables"')+'</section>';
+}
+
 // A table is a projection of an existing game, not a second source of game state.
 // Keep game type in its identity: IDs belong to independent game stores.
 function activeTables(room, online = []) {
@@ -57,7 +80,14 @@ function tablesLobby() {
     <p>Pick up where you left off.</p><div class="table-grid">${cards(mine)}</div>${mine.length ? '' : '<p>You have no active tables. Choose a game below to get started.</p>'}
     <p class="muted" role="status">${escape(onlineError ? 'Online tables could not refresh: '+onlineError : onlineSession === token && onlineLastList ? 'Tables update automatically.' : 'Loading online tables…')}</p></section>
     ${others.length ? '<details data-disclosure="other-tables"><summary>Other active tables ('+others.length+')</summary><div class="table-grid">'+cards(others)+'</div></details>' : ''}
-    <section><h2>Play a game</h2><div class="actions">${[['Play','Dutch Blitz'],['Farkle','Farkle'],['Flip7','Flip 7 · Manual'],['Flip7Online','Flip 7 · Online']].map(([p,label])=>actionButton(label,'page',`data-page="${p}"`)).join('')}</div></section>`;
+    <section><h2>Play a game</h2><div class="actions">${[['Play','Dutch Blitz'],['Farkle','Farkle'],['Flip7','Flip 7 · Manual'],['Flip7Online','Flip 7 · Online']].map(([p,label])=>actionButton(label,['Play','Farkle'].includes(p)?'new_table':'page',`data-page="${p}"`)).join('')}</div></section>`;
+}
+
+function tableAddress(type,id) {
+  const url = new URL(location.href);
+  if (type && id) {url.searchParams.set('game',type);url.searchParams.set('id',id);}
+  else {url.searchParams.delete('game');url.searchParams.delete('id');}
+  window.history.replaceState(null,'',url.href);
 }
 
 function openTable(type,id) {
@@ -65,6 +95,7 @@ function openTable(type,id) {
   const route = routes[type];
   if (!route) return;
   page = route[0];
+  tableAddress(type,id);
   if (route[1]) sessionStorage.setItem(route[1],id);
   else {
     if(onlineSession !== token){onlineSession=token;onlineGames=[];}
@@ -81,4 +112,4 @@ document.addEventListener('click',e=>{
   openTable(link.dataset.tableType,link.dataset.tableId);notice('');render();
 });
 
-if (typeof module !== 'undefined') module.exports = {activeTables};
+if (typeof module !== 'undefined') module.exports = {activeTables,tableAccounts,tableConflict,preferredTable,selectedTable};

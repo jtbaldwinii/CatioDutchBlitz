@@ -94,6 +94,7 @@ function routeLinkedGame(next) {
   if (!route) return;
   if (!id) {page=route[0];return;}
   if (route[1] && !route[1].some(g=>g.id===id && ['active','completed'].includes(g.status))) {
+    if (['blitz','farkle'].includes(type)) openTable(type,id);
     notice('The linked table is unavailable.');return;
   }
   openTable(type,id);
@@ -103,11 +104,12 @@ async function rpc(action, data = {}) {
   const pushAction = action.startsWith('turn_push_');
   const readiness = action.startsWith('game_presence_');
   const rememberedLogin = action === 'login' && data.remember_device === true;
-  const endpoint = action.startsWith('flip7_') ? 'catio_flip7' : rememberedLogin ? 'catio_remembered_login' : readiness ? 'catio_game_presence' : pushAction ? 'catio_turn_push' : action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
+  const creating = ['start','farkle_start'].includes(action);
+  const endpoint = creating ? 'catio_create_table' : action.startsWith('flip7_') ? 'catio_flip7' : rememberedLogin ? 'catio_remembered_login' : readiness ? 'catio_game_presence' : pushAction ? 'catio_turn_push' : action.startsWith('farkle_') ? 'catio_farkle' : {state:'catio_room_state',photo:'catio_profile_photo',start:'catio_start_with_decks',finish:'catio_end_game',cancel:'catio_end_game',delete_game:'catio_delete_game',deck:'catio_set_deck'}[action] ?? 'catio_v2';
   const response = await fetch(rpcBase + endpoint, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify(rememberedLogin ? {data} : { action:['state','photo','start','delete_game','deck'].includes(action) ? undefined : pushAction ? action.slice('turn_push_'.length) : readiness ? action.slice('game_presence_'.length) : action.startsWith('flip7_') ? action.slice(6) : action, data:action === 'state' ? undefined : data, session_token:token }),
+    body: JSON.stringify(rememberedLogin ? {data} : { action:['state','photo','delete_game','deck'].includes(action) ? undefined : pushAction ? action.slice('turn_push_'.length) : readiness ? action.slice('game_presence_'.length) : action.startsWith('flip7_') ? action.slice(6) : action, data:action === 'state' ? undefined : data, session_token:token }),
     signal: AbortSignal.timeout(12000),
     cache: 'no-store',
   });
@@ -147,13 +149,7 @@ async function sync(force = false) {
   try {
     const next = await pendingRead;
     if (session !== token) return;
-    const tracked = next.games.find(game => game.id === sessionStorage.getItem(viewedGameKey));
-    if (!['active','completed'].includes(tracked?.status)) {
-      const active = next.games.find(game => game.status === 'active');
-      if (active) sessionStorage.setItem(viewedGameKey,active.id);
-      else sessionStorage.removeItem(viewedGameKey);
-    }
-    trackFarkle(next.farkle_games);
+    trackFarkle(next.farkle_games,next.me);
     const flipFinished = trackFlipResults(next.flip7_games||[],state?.flip7_games,next.me);
     routeLinkedGame(next);
     if (page === 'Farkle' && !document.hidden) announceSavedHotDice(state?.farkle_games,next.farkle_games);
@@ -340,7 +336,7 @@ function gameTiming(game) {
 
 function playAgainButton(type,game) {
   const games = type === 'blitz' ? state.games : state.farkle_games;
-  return games.some(item => item.status === 'active') ? '' :
+  return tableConflict(type,games,[state.me.id,...tableAccounts(type,game)]) ? '' :
     actionButton('Play again','rematch',`data-game-type="${type}" data-id="${escape(game.id)}"`);
 }
 
@@ -453,11 +449,12 @@ function play() {
       ${resultAchievements(finished.id)}
       ${playAgainButton('blitz',finished)} ${resultShareButton('blitz',finished.id)} ${actionButton('Done','dismiss_result')}</section>`;
   }
-  const game = state.games.find(game => game.status === 'active' && game.id === sessionStorage.getItem(viewedGameKey)) || state.games.find(game => game.status === 'active');
+  const game = selectedTable('blitz',state.games,viewedGameKey,state.me.id);
+  if (!game && sessionStorage.getItem(viewedGameKey) && sessionStorage.getItem(viewedGameKey)!=='new') return unavailableTable();
   if (!game) {
     const choices = state.players.filter(p => p.status === 'approved').sort((a,b)=>Number(b.id===state.me.id)-Number(a.id===state.me.id)).map(p =>
-      `<label class="check"><input type="checkbox" name="players" value="${p.id}" ${p.id === state.me.id ? 'checked disabled' : ''}>
-      ${escape(p.name)} ${p.id===state.me.id?' <span class="muted">(Host · you)</span>':''} <span class="muted">@${escape(p.username)}</span></label>`).join('');
+      `<label class="check"><input type="checkbox" name="players" value="${p.id}" ${p.id === state.me.id ? 'checked disabled' : tableConflict('blitz',state.games,[p.id]) ? 'disabled' : ''}>
+      ${escape(p.name)} ${tableConflict('blitz',state.games,[p.id]) ? '<span class="muted">(At another Blitz table)</span>' : ''} ${p.id===state.me.id?' <span class="muted">(Host · you)</span>':''} <span class="muted">@${escape(p.username)}</span></label>`).join('');
     return `<section><h2>New game</h2><form data-action="start"><fieldset><legend>Players</legend>${choices}</fieldset>
       ${field('Guest names (comma separated)','guests','text','maxlength="326"')}
       ${field('Winning score','target','number','required min="1" max="999" value="75"')}
@@ -543,7 +540,6 @@ function history(leaderboard) {
   const games = state.games.filter(game => game.status === 'completed');
   if (!games.length) return `<section><h2>${leaderboard ? 'Blitz leaderboard' : 'Dutch Blitz history'}</h2><p>No completed games yet.</p></section>`;
   if (!leaderboard) {
-    const active = state.games.some(game => game.status === 'active');
     const entries = games.map(game => {
       const results = roundStandings(game);
       const last = results.at(-1);
@@ -553,7 +549,7 @@ function history(leaderboard) {
         ${resultAchievements(game.id)}
         ${last ? resultShareButton('blitz',game.id) : ''}
         ${admin ? `<div class="actions">
-          ${!active && last ? actionButton('Reopen final round','reopen',`data-id="${game.id}"`) : ''}
+          ${!tableConflict('blitz',state.games,tableAccounts('blitz',game),game.id) && last ? actionButton('Reopen final round','reopen',`data-id="${game.id}"`) : ''}
           ${actionButton('Delete game','delete_game',`data-id="${game.id}"`)}
         </div>` : ''}</article>`;
     });
@@ -796,7 +792,8 @@ async function mutate(action, data, form) {
       notice(`Share this one-time code privately with the player. It expires in 24 hours. ${result.code}`);
     } else {
       if (form?.dataset.draft) drafts.delete(form.dataset.draft);
-      if (action === 'reopen') page = 'Play';
+      if (['start','farkle_start'].includes(action)) openTable(action==='start'?'blitz':'farkle',result.game_id);
+      if (action === 'reopen') openTable('blitz',data.game);
       await sync(true);
       if (byId('sync').textContent === 'Synced') {
         const message = {photo:data.photo ? 'Profile photo saved.' : 'Profile photo removed.',deck:'Deck marker saved.',finish:'Game finished.',cancel:'Game cancelled.',delete_game:'Game deleted from History and the leaderboard.',farkle_delete:'Game deleted from History and the leaderboard.'}[action];
@@ -841,9 +838,10 @@ document.addEventListener('click', async event => {
     const blitz = button.dataset.gameType === 'blitz';
     const games = blitz ? state.games : state.farkle_games;
     const game = games.find(item => item.id === id && item.status === 'completed');
-    if (!game || games.some(item => item.status === 'active')) return;
+    if (!game || tableConflict(blitz?'blitz':'farkle',games,[state.me.id,...tableAccounts(blitz?'blitz':'farkle',game)])) return;
+    tableAddress();
     rematches.set(blitz ? 'start' : 'farkle_start',game);
-    sessionStorage.removeItem(blitz ? viewedGameKey : farkleViewedKey);
+    sessionStorage.setItem(blitz ? viewedGameKey : farkleViewedKey,'new');
     page = blitz ? 'Play' : 'Farkle';
     render();
     return;
@@ -857,7 +855,7 @@ document.addEventListener('click', async event => {
   }
   if (action === 'dismiss_farkle') {
     sessionStorage.removeItem(farkleViewedKey);
-    trackFarkle(state.farkle_games);
+    page = 'Tables';
     render();
     return;
   }
@@ -951,14 +949,22 @@ document.addEventListener('click', async event => {
     return;
   }
   if (action === 'dismiss_result') {
-    const active = state.games.find(game => game.status === 'active');
-    if (active) sessionStorage.setItem(viewedGameKey,active.id);
-    else sessionStorage.removeItem(viewedGameKey);
+    sessionStorage.removeItem(viewedGameKey);
+    page = 'Tables';
     notice('');
     render();
     return;
   }
+  if (action === 'new_table') {
+    const blitz=button.dataset.page==='Play';
+    const type=blitz?'blitz':'farkle', games=blitz?state.games:state.farkle_games;
+    const own=preferredTable(type,games,state.me.id);
+    if(own) {openTable(type,own.id);notice('Finish your current '+(blitz?'Dutch Blitz':'Farkle')+' table before starting another.');}
+    else {tableAddress();sessionStorage.setItem(blitz?viewedGameKey:farkleViewedKey,'new');page=button.dataset.page;notice('');}
+    render();return;
+  }
   if (action === 'auth' || action === 'page') {
+    if (action === 'page') tableAddress();
     if (action === 'auth') authPage = button.dataset.page;
     else {
       page = button.dataset.page;

@@ -10,3 +10,8 @@ Run `bash supabase/test/run-sql-tests.sh` from the repository root as a normal o
 4. The functional, permissions, and Dutch Blitz round suites use fixture data and roll back. The Farkle concurrency suite commits fixture turns across two separate database sessions, then the runner removes the entire local cluster. Each suite reports success. PostgreSQL stops on a failed assertion.
 
 The local tests cover SQL calls, browser-role grants, application session authorization, and game side effects. The Farkle race test observes the competing session waiting on the game lock before letting the winning request commit. It verifies rejection of the stale change and continued play after reading current state. Run `node supabase/test/farkle-client-sync.cjs` separately to check that the client requests and displays fresh state without resubmitting the stale action. Hosted API configuration, Edge Function delivery, production backup operations, and a device-level browser check need separate testing. Cron and notification delivery are disabled in this cluster.
+
+
+## Simultaneous-table migration
+
+After the overtime migration, the runner applies `simultaneous-tables.sql`. The new lifecycle/permission suite runs in a rolled-back transaction. `table-creation-concurrency.sh` verifies overlapping starts and reactivations across real connections for Blitz and Farkle and verifies disjoint creation while another transaction is open. It removes its committed fixture data before the existing stale-turn race test. The combined workflow runs the entire suite as an unprivileged user in a disposable PostgreSQL 17 container with no network.

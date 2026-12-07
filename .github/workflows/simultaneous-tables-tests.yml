@@ -1,0 +1,25 @@
+name: Simultaneous tables and lobby
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Verify lobby, selection, client synchronization and build
+        run: |
+          node --test tests/*.test.cjs
+          node supabase/test/farkle-client-sync.cjs
+          for file in blitz.js farkle.js flip7.js flip7-online.js tables.js; do node --check "$file"; done
+          python3 scripts/build-games-pages.py site
+          test -s site/version.json
+      - name: Verify PostgreSQL lifecycle, permissions and simultaneous requests
+        run: |
+          docker run --rm --user postgres --network none \
+            -v "$GITHUB_WORKSPACE:/app:ro" -w /app postgres:17 \
+            bash supabase/test/run-sql-tests.sh

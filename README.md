@@ -40,3 +40,9 @@ When changing the database, add subsequent application migrations to the runner 
 
 See [the living technical architecture](docs/ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) for documentation maintenance requirements.
 
+
+## Upcoming: simultaneous tables
+
+The implementation for issue #13 allows separate rosters to run multiple Dutch Blitz or Farkle games at once. Start a game from **Tables → Play a game** and resume any existing table from its card. A registered player or host can occupy one active table per game type; physical and virtual Farkle count together. Guests are local to each table. The room remains shared and does not provide friend-group privacy.
+
+This change is pending its database migration and release. The combined automated and multiplayer/PWA verification plan is in [Tables testing](docs/TABLES_TESTING.md).

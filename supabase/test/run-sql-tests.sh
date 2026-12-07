@@ -38,7 +38,11 @@ apply() {
 apply "$root/test/bootstrap.sql"
 apply "$root/test/schema-baseline.sql"
 apply "$root/farkle-extended-overtime.sql"
+apply "$root/simultaneous-tables.sql"
 apply "$root/functional-test.sql"
 apply "$root/test/permissions.sql"
 apply "$root/test/blitz-rounds.sql"
+apply "$root/test/simultaneous-tables.sql"
+bash "$root/test/table-creation-concurrency.sh" "$cluster"
 bash "$root/test/farkle-concurrency.sh" "$cluster"
+
