@@ -365,7 +365,7 @@ function farklePlay() {
       <div class="special-rolls" role="group" aria-label="Special rolls">
         <strong>Special rolls</strong>
         <div class="special-roll-buttons">
-          ${specialRolls.map(([name,points],index) => actionButton(`<span>${['4 of a kind','5 of a kind','6 of a kind','Straight','3 pairs','4 + pair','2 triplets'][index]}</span><small>${points.toLocaleString()}</small>`,'farkle_preset',`data-points="${points}" aria-label="${name}, ${points} points"`)).join('')}
+          ${specialRolls.map(([name,points],index) => actionButton(`<span>${['4 of a kind','5 of a kind','6 of a kind','Straight','3 pairs','4 + pair','2 triplets'][index]}</span><small>${points.toLocaleString()}</small>`,'farkle_preset',`data-points="${points}" data-hot="${index >= 2}" aria-label="${name}, ${points} points${index >= 2 ? ', hot dice' : ''}"`)).join('')}
         </div>
       </div>
       <label class="check"><input name="hot" type="checkbox" ${drafts.get('farkle/'+game.id+'/'+game.version)?.hot ? 'checked' : ''}> Hot dice</label>
