@@ -83,11 +83,19 @@ function tablesLobby() {
     <section><h2>Play a game</h2><div class="actions">${[['Play','Dutch Blitz'],['Farkle','Farkle'],['Flip7','Flip 7 · Manual'],['Flip7Online','Flip 7 · Online']].map(([p,label])=>actionButton(label,['Play','Farkle'].includes(p)?'new_table':'page',`data-page="${p}"`)).join('')}</div></section>`;
 }
 
+function tableAddress(type,id) {
+  const url = new URL(location.href);
+  if (type && id) {url.searchParams.set('game',type);url.searchParams.set('id',id);}
+  else {url.searchParams.delete('game');url.searchParams.delete('id');}
+  window.history.replaceState(null,'',url.href);
+}
+
 function openTable(type,id) {
   const routes = {blitz:['Play',viewedGameKey],farkle:['Farkle',farkleViewedKey],flip7:['Flip7','catio-flip7-viewed-game'],'flip7-online':['Flip7Online',null]};
   const route = routes[type];
   if (!route) return;
   page = route[0];
+  tableAddress(type,id);
   if (route[1]) sessionStorage.setItem(route[1],id);
   else {
     if(onlineSession !== token){onlineSession=token;onlineGames=[];}

@@ -839,6 +839,7 @@ document.addEventListener('click', async event => {
     const games = blitz ? state.games : state.farkle_games;
     const game = games.find(item => item.id === id && item.status === 'completed');
     if (!game || tableConflict(blitz?'blitz':'farkle',games,[state.me.id,...tableAccounts(blitz?'blitz':'farkle',game)])) return;
+    tableAddress();
     rematches.set(blitz ? 'start' : 'farkle_start',game);
     sessionStorage.setItem(blitz ? viewedGameKey : farkleViewedKey,'new');
     page = blitz ? 'Play' : 'Farkle';
@@ -959,10 +960,11 @@ document.addEventListener('click', async event => {
     const type=blitz?'blitz':'farkle', games=blitz?state.games:state.farkle_games;
     const own=preferredTable(type,games,state.me.id);
     if(own) {openTable(type,own.id);notice('Finish your current '+(blitz?'Dutch Blitz':'Farkle')+' table before starting another.');}
-    else {sessionStorage.setItem(blitz?viewedGameKey:farkleViewedKey,'new');page=button.dataset.page;notice('');}
+    else {tableAddress();sessionStorage.setItem(blitz?viewedGameKey:farkleViewedKey,'new');page=button.dataset.page;notice('');}
     render();return;
   }
   if (action === 'auth' || action === 'page') {
+    if (action === 'page') tableAddress();
     if (action === 'auth') authPage = button.dataset.page;
     else {
       page = button.dataset.page;

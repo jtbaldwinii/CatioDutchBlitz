@@ -1,6 +1,6 @@
 # Combined Tables and simultaneous-game verification
 
-Status: implementation prepared; SQL migration/release and physical-device verification pending.
+Status: automated checks passed in CI; SQL migration/release and physical-device verification pending.
 
 ## Automated checks
 

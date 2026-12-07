@@ -149,7 +149,7 @@ December 7, 2026, issue #13: separate registered rosters may play multiple activ
 
 `catio_create_table` authenticates the session, delegates to the existing start/deck/rules RPCs, and returns the exact new `game_id`. Host occupancy guarantees one active game of that type for its lookup. Existing scoring, dice, turn-version checks, presence, and push endpoints retain their game-ID boundaries. Starting is not an idempotent retry API: after a lost response, return to Tables and resume the existing table; an overlapping retry is rejected.
 
-The client starts new Blitz/Farkle tables from the lobby, marks accounts already occupied in that game type, defaults to the signed-in player's active table, and retains explicit selections and the setup screen during polling. An unavailable explicit selection shows an unavailable-table message instead of substituting a different game. Creation opens the returned ID. Rematches and reopening consider only conflicting rosters. Administrators retain existing per-game powers; occupancy is not privacy or a new authorization grant.
+The client starts new Blitz/Farkle tables from the lobby, marks accounts already occupied in that game type, defaults to the signed-in player's active table, and retains explicit selections and the setup screen during polling. An unavailable explicit selection shows an unavailable-table message instead of substituting a different game. Creation opens the returned ID. Opening a table replaces the address-bar game parameters so refreshing a shared link after switching resumes the selected table; navigation/setup clears stale routing parameters. Rematches and reopening consider only conflicting rosters. Administrators retain existing per-game powers; occupancy is not privacy or a new authorization grant.
 
 ### Rollout and recovery
 
@@ -159,3 +159,5 @@ The client starts new Blitz/Farkle tables from the lobby, marks accounts already
 4. Perform the combined multiplayer/PWA checklist in `docs/TABLES_TESTING.md`. Physical-device results remain outstanding until performed.
 
 If frontend rollback is needed, leave the compatible reservation migration installed. Once multiple games are active, restoring the global unique indexes requires all but one active game of each type to be ended through normal host controls. Do not restore those indexes or remove reservations automatically. No production migration or release has been performed for this change yet.
+
+Automated validation: the combined Node/lobby, stale-client, syntax/build, PostgreSQL 17 functional/permission/lifecycle, and two-session start/reactivation/stale-turn checks passed in CI. Physical-device/multiplayer checks remain pending.

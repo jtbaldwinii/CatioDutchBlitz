@@ -7,10 +7,11 @@ const path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 function environment(){
  const storage=new Map(), nodes=new Map();
- const c=vm.createContext({module:{exports:{}},URLSearchParams,AbortSignal,
-  location:{hostname:'games.catioresort.com',search:''},
+ const c=vm.createContext({module:{exports:{}},URL,URLSearchParams,AbortSignal,
+  location:{hostname:'games.catioresort.com',href:'https://games.catioresort.com/',search:''},
+  history:{replaceState(_state,_title,url){c.location.href=url;c.location.search=new URL(url).search;}},
   document:{hidden:false,addEventListener(){},getElementById(id){if(!nodes.has(id))nodes.set(id,{dataset:{},addEventListener(){},querySelector(){return null;},querySelectorAll(){return [];}});return nodes.get(id);}},
-  window:{addEventListener(){}},setInterval(){},clearTimeout(){},setTimeout(){},
+  window:{addEventListener(){},history:{replaceState(_state,_title,url){c.location.href=url;c.location.search=new URL(url).search;}}},setInterval(){},clearTimeout(){},setTimeout(){},
   sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},
   trackFlipResults(){},updateAwards(){},onlineRefresh(){},onlineClearAnnouncements(){},onlineSchedule(){}
  });
@@ -76,4 +77,15 @@ test('unavailable exact links retain the requested ID instead of substituting an
   vm.runInContext("openLinkedGame=true;gameLink.set('game',linkType);gameLink.set('id','missing');routeLinkedGame({games:[],farkle_games:[]})",c);
   assert.equal(storage.get(key),'missing');
  }
+});
+
+test('switching from a shared link updates the reload target and setup clears stale routing',()=>{
+ const {c,storage}=environment();
+ c.location.href='https://games.catioresort.com/?game=blitz&id=old';
+ vm.runInContext("openTable('farkle','new-exact')",c);
+ assert.equal(new URL(c.location.href).searchParams.get('id'),'new-exact');
+ assert.equal(new URL(c.location.href).searchParams.get('game'),'farkle');
+ assert.equal(storage.get('catio-farkle-viewed-game'),'new-exact');
+ vm.runInContext('tableAddress()',c);
+ assert.equal(new URL(c.location.href).search,'');
 });
