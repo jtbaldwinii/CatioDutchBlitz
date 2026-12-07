@@ -25,7 +25,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
 const deviceSession = typeof catioDeviceSession === 'undefined' ? null : catioDeviceSession;
 let token = sessionStorage.getItem(storageKey) ?? deviceSession?.read();
 let state;
-let page = 'Play';
+let page = location.hostname === 'blitz.catioresort.com' ? 'Play' : 'Tables';
 let selectedProfile;
 let profileFrom;
 let authPage = 'login';
@@ -89,19 +89,14 @@ function routeLinkedGame(next) {
   openLinkedGame = false;
   const type = gameLink.get('game');
   const id = gameLink.get('id');
-  if (type !== 'farkle' && type !== 'blitz') return;
-  if (!gameLink.has('id')) {
-    page = type === 'farkle' ? 'Farkle' : 'Play';
-    return;
+  const routes = {blitz:['Play',next.games],farkle:['Farkle',next.farkle_games],flip7:['Flip7',next.flip7_games],'flip7-online':['Flip7Online',null]};
+  const route = routes[type];
+  if (!route) return;
+  if (!id) {page=route[0];return;}
+  if (route[1] && !route[1].some(g=>g.id===id && ['active','completed'].includes(g.status))) {
+    notice('The linked table is unavailable.');return;
   }
-  const games = type === 'farkle' ? next.farkle_games : next.games;
-  const game = games.find(item => item.id === id && ['active','completed'].includes(item.status));
-  if (!game) {
-    notice('The linked game is unavailable.');
-    return;
-  }
-  page = type === 'farkle' ? 'Farkle' : 'Play';
-  sessionStorage.setItem(type === 'farkle' ? farkleViewedKey : viewedGameKey,id);
+  openTable(type,id);
 }
 
 async function rpc(action, data = {}) {
@@ -153,7 +148,7 @@ async function sync(force = false) {
     const next = await pendingRead;
     if (session !== token) return;
     const tracked = next.games.find(game => game.id === sessionStorage.getItem(viewedGameKey));
-    if (tracked?.status !== 'completed') {
+    if (!['active','completed'].includes(tracked?.status)) {
       const active = next.games.find(game => game.status === 'active');
       if (active) sessionStorage.setItem(viewedGameKey,active.id);
       else sessionStorage.removeItem(viewedGameKey);
@@ -458,7 +453,7 @@ function play() {
       ${resultAchievements(finished.id)}
       ${playAgainButton('blitz',finished)} ${resultShareButton('blitz',finished.id)} ${actionButton('Done','dismiss_result')}</section>`;
   }
-  const game = state.games.find(game => game.status === 'active');
+  const game = state.games.find(game => game.status === 'active' && game.id === sessionStorage.getItem(viewedGameKey)) || state.games.find(game => game.status === 'active');
   if (!game) {
     const choices = state.players.filter(p => p.status === 'approved').sort((a,b)=>Number(b.id===state.me.id)-Number(a.id===state.me.id)).map(p =>
       `<label class="check"><input type="checkbox" name="players" value="${p.id}" ${p.id === state.me.id ? 'checked disabled' : ''}>
@@ -738,7 +733,7 @@ function render() {
     return;
   }
   displayed = JSON.stringify(state);
-  const pages = ['Play','Farkle','Flip7','Leaderboard','Profile'];
+  const pages = ['Tables','Play','Farkle','Flip7','Leaderboard','Profile'];
   if (state.me.admin) pages.push('Accounts');
   const sections = {History:'Play', FarkleHistory:'Farkle', FarkleStats:'Farkle',Flip7History:'Flip7',Flip7Online:'Flip7',Flip7OnlineHistory:'Flip7'};
   const section = sections[page] || page;
@@ -751,7 +746,7 @@ function render() {
   const gameNav = gamePages[section]
     ? `<div class="actions farkle-nav">${gamePages[section].map(([target,label]) => actionButton(label,'page',`data-page="${target}" aria-current="${page === target}"`)).join('')}</div>` : '';
   const expanded = new Set(Array.from(content.querySelectorAll('details[data-disclosure][open]'), detail => detail.dataset.disclosure));
-  content.innerHTML = gameNav + ({Flip7:flipPlay,Flip7Online:onlinePlay,Flip7OnlineHistory:onlineHistory,Flip7History:flipHistory,Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
+  content.innerHTML = gameNav + ({Tables:tablesLobby,Flip7:flipPlay,Flip7Online:onlinePlay,Flip7OnlineHistory:onlineHistory,Flip7History:flipHistory,Play:play,Farkle:farklePlay,FarkleHistory:farkleHistory,FarkleStats:farkleGameStats,Leaderboard:leaderboard,History:() => history(false),Profile:profile,Accounts:accounts})[page]();
   for (const detail of content.querySelectorAll('details[data-disclosure]')) {
     if (expanded.has(detail.dataset.disclosure) && (!detail.dataset.disclosure.startsWith('flip-entry-') || detail.querySelector('.flip-save-status')?.textContent === 'Awaiting score' || detail.querySelector('.flip-save-status')?.textContent === 'Reopened — confirm score')) detail.open = true;
   }
@@ -784,8 +779,9 @@ async function mutate(action, data, form) {
       token = result.token;
       sessionStorage.setItem(storageKey,token);
       const couldRemember = !data.remember_device || deviceSession?.save(token,result.remembered_until);
-      page = 'Play';
+      page = location.hostname === 'blitz.catioresort.com' ? 'Play' : 'Tables';
       await sync(true);
+      void onlineRefresh(true);
       if (token && !couldRemember) notice('Signed in for this session. The device could not be remembered.');
     } else if (action === 'password' || action === 'logout') {
       clearSession();
@@ -966,7 +962,7 @@ document.addEventListener('click', async event => {
     if (action === 'auth') authPage = button.dataset.page;
     else {
       page = button.dataset.page;
-      if(['Flip7Online','Flip7OnlineHistory'].includes(page)){onlineSelected=null;onlineClearAnnouncements();void onlineRefresh(true);}
+      if(['Tables','Flip7Online','Flip7OnlineHistory'].includes(page)){onlineSelected=null;onlineClearAnnouncements();void onlineRefresh(true);}
       selectedProfile = undefined;
       profileFrom = undefined;
     }
@@ -1173,3 +1169,4 @@ window.addEventListener('online',() => sync());
 window.addEventListener('storage',event => {
   if (deviceSession?.changed(event,token)) clearSession();
 });
+

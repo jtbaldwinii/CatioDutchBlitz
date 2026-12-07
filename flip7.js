@@ -17,7 +17,7 @@ function trackFlipResults(games,prior,me){
  const relevant=g=>g.host===me.id||g.roster.some(p=>p.id===me.id);
  const finished=games.find(g=>g.status==='completed'&&relevant(g)&&(g.id===tracked||prior?.some(p=>p.id===g.id&&p.status==='active')));
  if(finished){sessionStorage.setItem(key,finished.id);return !prior?.some(p=>p.id===finished.id&&p.status==='completed');}
- const active=games.find(g=>g.status==='active'&&relevant(g));
+ const active=games.find(g=>g.id===tracked&&g.status==='active'&&relevant(g))||games.find(g=>g.status==='active'&&relevant(g));
  if(active)sessionStorage.setItem(key,active.id);else sessionStorage.removeItem(key);
  return false;
 }
@@ -25,7 +25,7 @@ function flipFinalResults(g){
  const totals=flipTotals(g), max=Math.max(...totals), winners=g.roster.filter((p,i)=>totals[i]===max).map(p=>escape(p.name));
  return '<section class="panel"><h2>Game complete</h2><h3>'+winners.join(' &amp; ')+' — '+(winners.length===1?'Winner':'Tied for first')+'</h3><p><strong>'+max+' points</strong> · '+g.rounds.length+' rounds played</p></section>'+flipGame(g)+'<div class="actions">'+actionButton('Done','dismiss_flip7_result')+'</div>';
 }
-function flipPlay(){const finished=flipGames().find(g=>g.id===sessionStorage.getItem('catio-flip7-viewed-game')&&g.status==='completed');if(finished)return flipFinalResults(finished);const games=flipGames().filter(g=>g.status==='active');return games.length ? games.map(flipGame).join('') : flipNew();}
+function flipPlay(){const finished=flipGames().find(g=>g.id===sessionStorage.getItem('catio-flip7-viewed-game')&&g.status==='completed');if(finished)return flipFinalResults(finished);const selected=sessionStorage.getItem('catio-flip7-viewed-game');const active=flipGames().filter(g=>g.status==='active');const games=active.some(g=>g.id===selected)?active.filter(g=>g.id===selected):active;return games.length ? games.map(flipGame).join('') : flipNew();}
 function flipHistory(){return '<h2>Flip 7 history</h2>'+(flipGames().filter(g=>g.status==='completed').map(flipGame).join('')||'<p>No completed games yet.</p>');}
 function flipStats(id){let games=0,wins=0,rounds=0,busts=0,flips=0,best=0;for(const g of flipGames().filter(g=>g.status==='completed')){const i=g.roster.findIndex(p=>p.id===id);if(i<0)continue;games++;const t=flipTotals(g);if(t[i]===Math.max(...t))wins++;for(const r of g.rounds){rounds++;busts+=+r[i].bust;flips+=+r[i].flip;best=Math.max(best,r[i].score);}}return {games,wins,rounds,busts,flips,best};}
 function flipLeaderboard(){const rows=state.players.map(p=>({p,...flipStats(p.id)})).filter(x=>x.games).sort((a,b)=>b.wins-a.wins||b.wins/b.games-a.wins/a.games).slice(0,5);return '<section><h2>Flip 7 leaderboard</h2>'+(rows.length?'<table><tr><th>Player</th><th>Wins</th><th>Games</th><th>Flip 7s</th></tr>'+rows.map(x=>'<tr><td>'+playerProfileLink(x.p.id,x.p.name,true)+'</td><td>'+x.wins+'</td><td>'+x.games+'</td><td>'+x.flips+'</td></tr>').join('')+'</table>':'<p>No completed games yet.</p>')+'</section>';}
@@ -34,3 +34,4 @@ function flipFormData(form){const v=new FormData(form),d={game:form.dataset.game
 function flipPreview(form){const d=flipFormData(form);if(d.bust||d.total==null)form.elements.flip.checked=!d.bust&&d.numbers?.length===7;const score=d.bust?0:d.total??(d.numbers.reduce((a,b)=>a+b,0)*(d.double?2:1)+d.modifiers.reduce((a,b)=>a+b,0)+(d.numbers.length===7?15:0));form.querySelector('.flip-preview').textContent='Round score: '+score;content.dataset.editing='true';const status=form.querySelector('.flip-save-status');if(status){status.textContent='Unsaved changes — press Save score';status.style.color='#795b24';}form.querySelector('[type=submit]').textContent='Save score';}
 document.addEventListener('click',e=>{const b=e.target.closest('.flip-card');if(!b)return;const form=b.closest('form');if(b.hasAttribute('data-flip-number')&&b.getAttribute('aria-pressed')==='false'&&form.querySelectorAll('[data-flip-number][aria-pressed=true]').length>=7)return;b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));b.classList.toggle('primary',b.getAttribute('aria-pressed')==='true');if(b.hasAttribute('data-flip-number'))form.elements.total.value='';flipPreview(form);});
 document.addEventListener('input',e=>{const f=e.target.closest('.flip-score');if(f)flipPreview(f);});
+

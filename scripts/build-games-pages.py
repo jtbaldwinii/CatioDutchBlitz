@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 APP_ASSETS = (
     "achievements.js",
     "blitz.js",
+    "tables.js",
+    "tables.css",
     "farkle-heading.jpg",
     "farkle.js",
     "flip7.js",
@@ -66,3 +68,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path, help="new directory for the Pages artifact")
     build(parser.parse_args().destination)
+
