@@ -877,8 +877,15 @@ document.addEventListener('click', async event => {
     return;
   }
   if (action === 'farkle_preset') {
-    const field = button.closest('form').elements.points;
+    const form = button.closest('form');
+    const field = form.elements.points;
+    const hot = form.elements.hot;
     field.value = button.dataset.points;
+    if (hot) {
+      const wasChecked = hot.checked;
+      hot.checked = button.dataset.hot === 'true';
+      if (hot.checked && !wasChecked) hot.dispatchEvent(new Event('input',{bubbles:true}));
+    }
     field.dispatchEvent(new Event('input',{bubbles:true}));
     // Keep the numeric keyboard closed when using a scoring preset.
     return;
