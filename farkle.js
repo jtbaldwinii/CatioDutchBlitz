@@ -41,12 +41,11 @@ function announceSavedHotDice(previousGames, games) {
   }
 }
 
-function trackFarkle(games) {
-  const tracked = games.find(game => game.id === sessionStorage.getItem(farkleViewedKey));
-  if (['active','completed'].includes(tracked?.status)) return;
-  const active = games.find(game => game.status === 'active');
+function trackFarkle(games, me) {
+  // Explicit selections (including unavailable tables and setup) survive polling.
+  if (sessionStorage.getItem(farkleViewedKey)) return;
+  const active = me && preferredTable('farkle',games,me.id);
   if (active) sessionStorage.setItem(farkleViewedKey,active.id);
-  else sessionStorage.removeItem(farkleViewedKey);
 }
 
 function farkleEndgameLabel(board) {
@@ -55,7 +54,7 @@ function farkleEndgameLabel(board) {
 
 function farkleNewGame() {
   const choices = state.players.filter(player => player.status === 'approved');
-  const options = choices.filter(player=>player.id!==state.me.id).map(player => `<option value="${escape(player.id)}">${escape(player.name)} (@${escape(player.username)})</option>`).join('');
+  const options = choices.filter(player=>player.id!==state.me.id).map(player => `<option value="${escape(player.id)}" ${tableConflict('farkle',state.farkle_games,[player.id])?'disabled':''}>${escape(player.name)} (@${escape(player.username)})${tableConflict('farkle',state.farkle_games,[player.id])?' · At another Farkle table':''}</option>`).join('');
   return `<section><h2>New Farkle game</h2><form data-action="farkle_start">
     <label>Dice type<select name="mode"><option value="physical">Physical dice</option><option value="virtual" selected>Virtual dice</option></select></label>
     <label>Endgame rule<select name="endgame_rule" aria-describedby="farkle-endgame-help">
@@ -159,7 +158,7 @@ function farkleResult(game, current = false) {
     <div class="actions">${resultShareButton('farkle',game.id)}
       ${current ? playAgainButton('farkle',game) : ''} ${current ? actionButton('Done','dismiss_farkle') : ''}
       ${host && !current ? farkleControl('Delete game','farkle_delete',game) : ''}
-      ${host && game.can_undo && !state.farkle_games.some(g => g.status === 'active') ? farkleControl('Undo final action','farkle_undo',game) : ''}
+      ${host && game.can_undo && !tableConflict('farkle',state.farkle_games,tableAccounts('farkle',game),game.id) ? farkleControl('Undo final action','farkle_undo',game) : ''}
     </div></section>`;
 }
 
@@ -320,7 +319,9 @@ function lastFarkleTurn(board) {
 function farklePlay() {
   const games = state.farkle_games;
   const completed = games.find(game => game.status === 'completed' && game.id === sessionStorage.getItem(farkleViewedKey));
-  const active = games.find(game => game.status === 'active' && game.id === sessionStorage.getItem(farkleViewedKey)) || games.find(game => game.status === 'active');
+  const selected = selectedTable('farkle',games,farkleViewedKey,state.me.id);
+  if (!selected && sessionStorage.getItem(farkleViewedKey) && sessionStorage.getItem(farkleViewedKey)!=='new') return unavailableTable();
+  const active = selected?.status === 'active' ? selected : undefined;
   const preview = previewWatchedSave(completed ?? active);
   if (completed && !preview) return farkleResult(completed,true);
   const game = preview?.game ?? active;
